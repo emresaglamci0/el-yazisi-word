@@ -31,7 +31,7 @@
 
 ---
 
-### Görev 1: Proje iskeleti ve imzalı release derlemesi
+### Task 1: Proje iskeleti ve imzalı release derlemesi
 
 **Dosyalar:**
 - Oluştur: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/app/elyazisi/MainActivity.kt` (boş Compose ekranında "El Yazısı" yazar), `.gitignore`, `keystore/keystore.properties` (git dışı)
@@ -48,7 +48,7 @@
 - [ ] **Adım 6:** SHA-1'i al ve not et: `keytool -list -v -keystore keystore\release.jks -alias elyazisi`. Çıktıdaki `SHA1:` satırı Görev 2'de kullanılır.
 - [ ] **Adım 7:** Commit: `chore: android proje iskeleti ve release imzası`
 
-### Görev 2: Android OAuth istemcisi (konsol, elle yapılan adım)
+### Task 2: Android OAuth istemcisi (konsol, elle yapılan adım)
 
 **Arayüzler:**
 - Tüketir: Görev 1'deki paket adı `app.elyazisi` ve release SHA-1.
@@ -57,7 +57,7 @@
 - [ ] **Adım 1:** Kullanıcıdan onay al. Sonra tarayıcı panelinde `https://console.cloud.google.com/auth/clients/create?project=elyazisi-uygulama` sayfasını aç ve Application type: Android, Package name: `app.elyazisi`, SHA-1: Görev 1 Adım 6'daki değer ile istemciyi oluştur.
 - [ ] **Adım 2:** Doğrula: Clients listesinde Android istemcisinin göründüğünü kontrol et. Ayarın etkinleşmesi birkaç dakika sürebilir.
 
-### Görev 3: Anahtar alma zinciri (`KeyProvisioner`)
+### Task 3: Anahtar alma zinciri (`KeyProvisioner`)
 
 **Dosyalar:**
 - Oluştur: `app/src/main/java/app/elyazisi/net/Http.kt`, `app/src/main/java/app/elyazisi/key/KeyProvisioner.kt`
@@ -92,7 +92,7 @@ Zincir (`spike/auto_key_spike.py` ile aynı uç noktalar):
 - [ ] **Adım 4:** Testleri yeniden çalıştır. Beklenen: 5/5 PASS.
 - [ ] **Adım 5:** Commit: `feat: anahtar alma zinciri`
 
-### Görev 4: Google girişi, anahtar kasası ve telefonda anahtar denemesi (onay noktası)
+### Task 4: Google girişi, anahtar kasası ve telefonda anahtar denemesi (onay noktası)
 
 **Dosyalar:**
 - Oluştur: `app/src/main/java/app/elyazisi/key/GoogleAuth.kt`, `app/src/main/java/app/elyazisi/key/KeyVault.kt`
@@ -114,7 +114,7 @@ Zincir (`spike/auto_key_spike.py` ile aynı uç noktalar):
   - `TERMS_REQUIRED` ya da başka bir hata çıkarsa: Görev 10'a ekran görüntülü adım adım rehber eklenir. **Devam etmeden önce bu sonucu kullanıcıyla konuş.**
 - [ ] **Adım 5:** Commit: `feat: google girisi, anahtar kasasi, cihaz denemesi`
 
-### Görev 5: Gemini sayfa okuyucu (`PageReader`)
+### Task 5: Gemini sayfa okuyucu (`PageReader`)
 
 **Dosyalar:**
 - Oluştur: `app/src/main/java/app/elyazisi/read/PageReader.kt`, `app/src/main/java/app/elyazisi/read/GeminiPageReader.kt`
@@ -144,7 +144,7 @@ Zincir (`spike/auto_key_spike.py` ile aynı uç noktalar):
 - [ ] **Adım 4:** Testleri çalıştır. Beklenen: PASS.
 - [ ] **Adım 5:** Commit: `feat: gemini sayfa okuyucu`
 
-### Görev 6: Word yazıcı (`DocxWriter`)
+### Task 6: Word yazıcı (`DocxWriter`)
 
 **Dosyalar:**
 - Oluştur: `app/src/main/java/app/elyazisi/export/DocxWriter.kt`
@@ -163,7 +163,7 @@ Zincir (`spike/auto_key_spike.py` ile aynı uç noktalar):
 - [ ] **Adım 4:** Testleri çalıştır. Beklenen: PASS. Ek olarak elle kontrol: üretilen örnek bir dosyayı Word ya da LibreOffice'te açınca hata vermemeli.
 - [ ] **Adım 5:** Commit: `feat: docx yazici`
 
-### Görev 7: Tek belge kaydı (`WorkStore`)
+### Task 7: Tek belge kaydı (`WorkStore`)
 
 **Dosyalar:**
 - Oluştur: `app/src/main/java/app/elyazisi/work/WorkStore.kt`
@@ -187,7 +187,7 @@ Zincir (`spike/auto_key_spike.py` ile aynı uç noktalar):
 - [ ] **Adım 4:** Testleri çalıştır. Beklenen: PASS.
 - [ ] **Adım 5:** Commit: `feat: tek belge kaydi`
 
-### Görev 8: PDF yazıcı ve dışa aktarma (`PdfWriter`, `Exporter`)
+### Task 8: PDF yazıcı ve dışa aktarma (`PdfWriter`, `Exporter`)
 
 **Dosyalar:**
 - Oluştur: `app/src/main/java/app/elyazisi/export/PdfWriter.kt`, `app/src/main/java/app/elyazisi/export/Exporter.kt`, `app/src/main/res/xml/file_paths.xml` (gerekirse)
@@ -207,7 +207,7 @@ Zincir (`spike/auto_key_spike.py` ile aynı uç noktalar):
 - [ ] **Adım 4:** Testleri çalıştır. Beklenen: PASS.
 - [ ] **Adım 5:** Commit: `feat: pdf yazici ve disa aktarma`
 
-### Görev 9: Arayüz ve akış (ViewModel ve üç ekran)
+### Task 9: Arayüz ve akış (ViewModel ve üç ekran)
 
 **Dosyalar:**
 - Oluştur: `app/src/main/java/app/elyazisi/ui/AppViewModel.kt`, `ui/SetupScreen.kt`, `ui/PagesScreen.kt`, `ui/ReviewScreen.kt`, `app/src/main/res/values/strings.xml`
@@ -242,7 +242,7 @@ Zincir (`spike/auto_key_spike.py` ile aynı uç noktalar):
 - [ ] **Adım 5: Telefonda elle doğrula** (release APK'yı yükle): 3 sayfa tara → sırasını değiştir → oku → bir metni düzelt → uygulamayı kapatıp aç (düzeltme duruyor olmalı) → Word ve PDF olarak kaydet (İndirilenler klasöründe görünmeli, Word'de ve PDF okuyucuda açılmalı) → Paylaş → Yeni belge (onay sorulmalı, sonra liste boşalmalı). İnternet kapalıyken Oku'ya basınca doğru mesaj çıkmalı.
 - [ ] **Adım 6:** Commit: `feat: arayuz ve akis`
 
-### Görev 10: Yedek anahtar yolu
+### Task 10: Yedek anahtar yolu
 
 **Dosyalar:**
 - Değiştir: `ui/SetupScreen.kt`, `AppViewModel.kt`
@@ -259,7 +259,7 @@ Zincir (`spike/auto_key_spike.py` ile aynı uç noktalar):
 - [ ] **Adım 4:** Testleri çalıştır (PASS). Ardından telefonda elle kontrol: AI Studio'da anahtarı kopyala, uygulamaya dön; anahtar otomatik alınmalı.
 - [ ] **Adım 5:** Commit: `feat: yedek anahtar yolu`
 
-### Görev 11: Dağıtım ve arkadaş rehberi
+### Task 11: Dağıtım ve arkadaş rehberi
 
 **Dosyalar:**
 - Oluştur: `docs/ARKADAS-KURULUM.md` (bir sayfa, Türkçe: APK'yı aç → "bilinmeyen kaynaklara izin ver" → kur → Google ile giriş yap → "doğrulanmadı" uyarısında Devam), `docs/ARKADAS-EKLEME.md` (benim için: konsolda Audience → Test users → e-posta ekle; kalan sınır 100 kişi)
