@@ -33,7 +33,7 @@ fun extractKey(clip: String?): String? = clip?.trim()?.takeIf { KEY_RE.matches(i
 enum class Screen { SETUP, FALLBACK, PAGES, REVIEW }
 
 /** Mapped to strings.xml by the screens; kept as an enum so the ViewModel stays JVM-testable. */
-enum class Msg { NO_INTERNET, QUOTA, NOT_TEST_USER, AUTH_CANCELLED, SETUP_FAILED, KEY_INVALID, KEY_REJECTED, LOAD_FAILED, SAVE_FAILED }
+enum class Msg { NO_INTERNET, QUOTA, NOT_TEST_USER, AUTH_CANCELLED, SETUP_FAILED, KEY_INVALID, KEY_REJECTED, LOAD_FAILED, SAVE_FAILED, RECOVERED }
 
 data class UiState(
     val screen: Screen,
@@ -62,15 +62,13 @@ class AppViewModel(
     /** False until load() succeeds: never overwrite a work.json we could not read. */
     private var loaded = false
 
-    init {
-        viewModelScope.launch {
-            try {
-                val work = withContext(io) { store.load() }
-                loaded = true
-                _state.update { it.copy(pages = work.pages) }
-            } catch (e: IOException) {
-                _state.update { it.copy(message = Msg.LOAD_FAILED) }
-            }
+    private val loadJob: Job = viewModelScope.launch {
+        try {
+            val work = withContext(io) { store.load() }
+            loaded = true
+            _state.update { it.copy(pages = work.pages, message = if (store.recoveredFromCorrupt) Msg.RECOVERED else it.message) }
+        } catch (e: IOException) {
+            _state.update { it.copy(message = Msg.LOAD_FAILED) }
         }
     }
 
@@ -127,8 +125,9 @@ class AppViewModel(
     }
 
     fun addScanned(jpegs: List<ByteArray>) {
-        if (!loaded) return
         viewModelScope.launch {
+            loadJob.join()
+            if (!loaded) { _state.update { it.copy(message = Msg.SAVE_FAILED) }; return@launch }
             try {
                 val added = withContext(io) { jpegs.map { store.addImage(it) } }
                 setPages(pages + added)
@@ -188,7 +187,7 @@ class AppViewModel(
                 if (result == null) { stopped = true; break }
                 setPages(pages.map { if (it.id == id) result else it })
             }
-            _state.update { it.copy(progress = null, screen = if (toReview && !stopped && pages.isNotEmpty()) Screen.REVIEW else it.screen) }
+            _state.update { it.copy(progress = null, screen = if (toReview && it.screen != Screen.SETUP && (if (stopped) pages.any { p -> p.status == PageStatus.DONE } else pages.isNotEmpty())) Screen.REVIEW else it.screen) }
         }
     }
 

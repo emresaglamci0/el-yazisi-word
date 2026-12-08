@@ -74,6 +74,7 @@ class AppViewModelTest {
         assertEquals(listOf(PageStatus.DONE, PageStatus.PENDING, PageStatus.PENDING), saved.map { it.status })
         assertEquals("metin 1", saved[0].text)
         assertEquals(Msg.QUOTA, vm.state.value.message)
+        assertEquals(Screen.REVIEW, vm.state.value.screen)
         assertNull(vm.state.value.progress)
     }
 
@@ -149,6 +150,23 @@ class AppViewModelTest {
         vm.move(0, 1)
         advanceUntilIdle()
         assertEquals(ids.reversed(), store().load().pages.map { it.id })
+    }
+
+    @Test fun addScannedWaitsForInitialLoad() = runTest {
+        val vm = vm(FakeReader { "" })
+        vm.addScanned(listOf(byteArrayOf(1))) // load has not run yet
+        advanceUntilIdle()
+        assertEquals(1, vm.state.value.pages.size)
+        assertEquals(1, store().load().pages.size)
+        assertNull(vm.state.value.message)
+    }
+
+    @Test fun corruptWorkShowsRecoveredMessage() = runTest {
+        File(tmp.root, "current").mkdirs()
+        File(tmp.root, "current/work.json").writeText("{bozuk")
+        val vm = vm(FakeReader { "" })
+        advanceUntilIdle()
+        assertEquals(Msg.RECOVERED, vm.state.value.message)
     }
 
     @Test fun setupSavesKeyOrShowsNotTestUser() = runTest {

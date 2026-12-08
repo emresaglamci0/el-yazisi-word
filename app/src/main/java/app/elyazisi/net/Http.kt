@@ -24,7 +24,7 @@ class UrlConnectionHttp : Http {
             try {
                 c.requestMethod = method
                 c.connectTimeout = 15_000
-                c.readTimeout = 30_000
+                c.readTimeout = 120_000
                 headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
                 if (body != null) {
                     c.doOutput = true

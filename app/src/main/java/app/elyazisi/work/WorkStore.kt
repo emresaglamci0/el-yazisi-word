@@ -29,6 +29,10 @@ class WorkStore(dir: File) {
     private val current = File(dir, "current")
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** True once load() moved an unreadable work.json aside. */
+    var recoveredFromCorrupt = false
+        private set
+
     /** work.json yoksa bos Work; ayristirilamazsa work.json.corrupt'a tasir ve bos Work doner. IO hatalari yayilir. */
     fun load(): Work {
         val f = File(current, "work.json")
@@ -38,9 +42,11 @@ class WorkStore(dir: File) {
             json.decodeFromString<Work>(text)
         } catch (e: SerializationException) {
             Files.move(f.toPath(), File(current, "work.json.corrupt").toPath(), REPLACE_EXISTING)
+            recoveredFromCorrupt = true
             Work()
         } catch (e: IllegalArgumentException) {
             Files.move(f.toPath(), File(current, "work.json.corrupt").toPath(), REPLACE_EXISTING)
+            recoveredFromCorrupt = true
             Work()
         }
     }
@@ -49,7 +55,7 @@ class WorkStore(dir: File) {
     fun save(work: Work) {
         current.mkdirs()
         val tmp = File(current, "work.json.tmp")
-        tmp.writeText(json.encodeToString(work))
+        java.io.FileOutputStream(tmp).use { it.write(json.encodeToString(work).toByteArray()); it.fd.sync() }
         val target = File(current, "work.json")
         try {
             Files.move(tmp.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)

@@ -31,7 +31,7 @@ class GeminiPageReader(
     private suspend fun post(key: String, parts: List<JsonObject>): HttpResponse {
         val body = buildJsonObject {
             put("contents", buildJsonArray { add(buildJsonObject { put("parts", buildJsonArray { parts.forEach { add(it) } }) }) })
-            put("generationConfig", buildJsonObject { put("temperature", 0) })
+            put("generationConfig", buildJsonObject { put("temperature", 0); put("thinkingConfig", buildJsonObject { put("thinkingBudget", 0) }) })
         }
         return http.send("POST", url, mapOf("x-goog-api-key" to key, "Content-Type" to "application/json"), body.toString())
     }
@@ -65,7 +65,7 @@ class GeminiPageReader(
     }
 
     suspend fun ping(key: String): Boolean = try {
-        post(key, listOf(buildJsonObject { put("text", "ping") })).code == 200
+        post(key, listOf(buildJsonObject { put("text", "ping") })).code.let { it == 200 || it == 429 } // 429: key valid, daily quota used
     } catch (e: IOException) {
         false
     }

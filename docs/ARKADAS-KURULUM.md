@@ -1,12 +1,12 @@
 # El Yazısı: Kurulum (telefonuna)
 
-Sana bir uygulama dosyası (`elyazisi.apk`) gönderildi. Telefonuna şöyle kurarsın:
+Sana bir uygulama dosyası (elyazisi.apk) gönderildi. Telefonuna şöyle kurarsın:
 
 1. Gelen dosyaya dokun (WhatsApp'ta ya da "İndirilenler"de).
 2. Telefon "Bu kaynaktan yüklemeye izin ver" diye sorarsa: **İzin ver**'e dokun, geri dön.
-3. **Yükle**'ye dokun. Bitince **Aç**'a dokun.
+3. **Yükle**'ye dokun. Play Protect uyarı verirse **Yine de yükle**'ye dokun. Bitince **Aç**'a dokun.
 4. **Google ile giriş yap**'a dokun.
-5. Sana verilen Google hesabını seç (ben hangi e-postanı eklediysem o).
+5. Sana verilen Google hesabını seç (e-postanı eklediğim hesabı seç).
 6. "Google bu uygulamayı doğrulamadı" uyarısı çıkarsa: önce **Gelişmiş**'e (Advanced), sonra **Devam**'a (Continue) dokun.
 7. İstenen izinlere **İzin ver** de.
 8. Yaklaşık 20 saniye bekle. Uygulama kendini hazırlıyor.

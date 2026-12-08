@@ -28,6 +28,7 @@ class GeminiPageReaderTest {
         assertTrue(c.body!!.contains(Base64.getEncoder().encodeToString(jpeg)))
         assertTrue(c.body!!.contains("image/jpeg"))
         assertTrue(c.body!!.contains("\"temperature\":0"))
+        assertTrue(c.body!!.contains("\"thinkingConfig\":{\"thinkingBudget\":0}"))
         val prompt = kotlinx.serialization.json.Json.parseToJsonElement(c.body!!).toString()
         assertTrue(prompt.contains(PROMPT))
     }
@@ -61,6 +62,10 @@ class GeminiPageReaderTest {
         val e = readError(FakeHttp().on("POST", url, 500, "boom"))
         assertTrue(e is ReadError.Failed && e.detail.contains("500") && e.detail.contains("boom"))
         assertTrue(readError(FakeHttp().on("POST", url, 200, "not json")) is ReadError.Failed)
+    }
+
+    @Test fun pingTreats429AsValid() = runTest {
+        assertTrue(reader(FakeHttp().on("POST", url, 429)).ping("K"))
     }
 
     @Test fun pingTrueOn200FalseOtherwise() = runTest {

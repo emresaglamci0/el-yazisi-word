@@ -18,7 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -62,9 +62,10 @@ fun FallbackScreen(state: UiState, onSubmit: (String) -> Unit, onOpenStudio: () 
     LaunchedEffect(state.message) { if (state.message == Msg.KEY_REJECTED) lastClip = null }
     val latestSubmit by rememberUpdatedState(onSubmit)
     val latestRead by rememberUpdatedState(readClipboard)
-    LifecycleResumeEffect(Unit) {
-        extractKey(latestRead())?.let { if (it != lastClip) { lastClip = it; latestSubmit(it) } }
-        onPauseOrDispose {}
+    // Android 10+ returns null clipboard until the window has focus, so read on focus, not on resume.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused) {
+        if (focused) extractKey(latestRead())?.let { if (it != lastClip) { lastClip = it; latestSubmit(it) } }
     }
     Column(
         Modifier.fillMaxSize().padding(24.dp),
@@ -92,4 +93,5 @@ val Msg.res: Int
         Msg.KEY_INVALID -> R.string.msg_key_invalid
         Msg.LOAD_FAILED -> R.string.msg_load_failed
         Msg.SAVE_FAILED -> R.string.msg_save_failed
+        Msg.RECOVERED -> R.string.msg_recovered
     }
