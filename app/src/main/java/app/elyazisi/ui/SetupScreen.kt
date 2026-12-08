@@ -12,10 +12,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
@@ -54,9 +55,11 @@ fun SetupScreen(state: UiState, onGoogle: () -> Unit, onFallback: () -> Unit) {
 
 @Composable
 fun FallbackScreen(state: UiState, onSubmit: (String) -> Unit, onOpenStudio: () -> Unit, readClipboard: () -> String?, onBack: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by remember { mutableStateOf("") }
     // Only auto-submit each distinct clipboard value once, so a bad key does not loop.
-    var lastClip by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastClip by remember { mutableStateOf<String?>(null) }
+    // A rejected key may be a transient failure: allow the next resume to retry the same clip.
+    LaunchedEffect(state.message) { if (state.message == Msg.KEY_REJECTED) lastClip = null }
     val latestSubmit by rememberUpdatedState(onSubmit)
     val latestRead by rememberUpdatedState(readClipboard)
     LifecycleResumeEffect(Unit) {

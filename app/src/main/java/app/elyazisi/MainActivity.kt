@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
     private fun openStudio() = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
 
     private fun clipboardText(): String? =
-        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString()
+        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
 
     private fun scan() {
         val options = GmsDocumentScannerOptions.Builder()

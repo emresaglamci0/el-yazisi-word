@@ -185,4 +185,17 @@ class AppViewModelTest {
         assertEquals(Msg.KEY_REJECTED, vm.state.value.message)
         assertEquals(Screen.SETUP, vm.state.value.screen)
     }
+
+    @Test fun authCancelledVsFailedHighlightsFallbackOnlyForFailure() = runTest {
+        val vm = vm(FakeReader { "" }, FakeKeys(null))
+        advanceUntilIdle()
+        vm.setup { throw AuthException(false, "iptal", cancelled = true) }
+        advanceUntilIdle()
+        assertEquals(Msg.AUTH_CANCELLED, vm.state.value.message)
+        assertFalse(vm.state.value.highlightFallback)
+        vm.setup { throw AuthException(false, "hata") }
+        advanceUntilIdle()
+        assertEquals(Msg.SETUP_FAILED, vm.state.value.message)
+        assertTrue(vm.state.value.highlightFallback)
+    }
 }
