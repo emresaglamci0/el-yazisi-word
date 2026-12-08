@@ -1,0 +1,9 @@
+keystore/
+spike/client_secret.json
+local.properties
+build/
+.gradle/
+*.iml
+.idea/
+.superpowers/
+__pycache__/
