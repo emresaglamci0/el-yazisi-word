@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">El Yazısı</string>
+
+    <string name="intro">El yazını Word\'e çevirir. Ücretsiz. Bir kez Google ile giriş yapman gerekiyor.</string>
+    <string name="privacy">Sayfaların okunmak için Google Gemini\'ye gönderilir. Ücretsiz kullanımda Google bu verileri ürünlerini geliştirmek için kullanabilir.</string>
+    <string name="preparing">Hazırlanıyor… (yaklaşık 20 sn)</string>
+    <string name="progress">%1$d/%2$d okunuyor…</string>
+    <string name="new_doc_confirm">Şu anki çalışma silinecek, emin misin?</string>
+
+    <string name="msg_no_internet">İnternet bağlantısı yok. Sayfaların kaydedildi, bağlanınca tekrar dene.</string>
+    <string name="msg_quota">Bugünkü ücretsiz hakkın doldu. Yarın sıfırlanır. Okunan sayfalar kaydedildi.</string>
+    <string name="msg_not_test_user">Bu hesap henüz eklenmemiş. Uygulamayı gönderen kişiden e-postanı eklemesini iste.</string>
+    <string name="msg_auth_cancelled">Giriş tamamlanmadı. Tekrar dene.</string>
+    <string name="msg_setup_failed">Otomatik kurulum olmadı. \"Başka yolla dene\"ye bas.</string>
+    <string name="msg_key_invalid">Anahtar artık çalışmıyor. Lütfen yeniden giriş yap.</string>
+    <string name="msg_load_failed">Kayıtlı çalışma açılamadı. Uygulamayı kapatıp yeniden aç.</string>
+    <string name="msg_save_failed">Kaydedilemedi. Telefonda yer olduğundan emin ol.</string>
+    <string name="msg_saved">İndirilenler klasörüne kaydedildi</string>
+    <string name="msg_export_failed">Dosya kaydedilemedi.</string>
+    <string name="msg_permission_needed">Kaydetmek için depolama izni gerekiyor.</string>
+    <string name="msg_scan_failed">Tarayıcı açılamadı.</string>
+    <string name="fallback_soon">Bu yol yakında eklenecek.</string>
+    <string name="empty_pages">Henüz sayfa yok. \"Sayfa tara\"ya bas.</string>
+    <string name="page_number">Sayfa %1$d</string>
+    <string name="status_failed">Okunamadı</string>
+    <string name="status_done">Okundu</string>
+
+    <string name="btn_google">Google ile giriş yap</string>
+    <string name="btn_fallback">Başka yolla dene</string>
+    <string name="btn_scan">Sayfa tara</string>
+    <string name="btn_read">Oku</string>
+    <string name="btn_retry">Tekrar oku</string>
+    <string name="btn_save_word">Word olarak kaydet</string>
+    <string name="btn_save_pdf">PDF olarak kaydet</string>
+    <string name="btn_share">Paylaş</string>
+    <string name="btn_new_doc">Yeni belge</string>
+    <string name="btn_up">Yukarı</string>
+    <string name="btn_down">Aşağı</string>
+    <string name="btn_delete">Sil</string>
+    <string name="btn_back">Geri</string>
+    <string name="btn_yes">Evet</string>
+    <string name="btn_cancel">Vazgeç</string>
+    <string name="btn_ok">Tamam</string>
+</resources>
