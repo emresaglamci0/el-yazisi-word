@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.UUID
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -28,13 +29,23 @@ class WorkStore(dir: File) {
     private val current = File(dir, "current")
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun load(): Work = try {
-        json.decodeFromString<Work>(File(current, "work.json").readText())
-    } catch (e: Exception) {
-        Work()
+    /** work.json yoksa bos Work; ayristirilamazsa work.json.corrupt'a tasir ve bos Work doner. IO hatalari yayilir. */
+    fun load(): Work {
+        val f = File(current, "work.json")
+        if (!f.exists()) return Work()
+        val text = f.readText()
+        return try {
+            json.decodeFromString<Work>(text)
+        } catch (e: SerializationException) {
+            Files.move(f.toPath(), File(current, "work.json.corrupt").toPath(), REPLACE_EXISTING)
+            Work()
+        } catch (e: IllegalArgumentException) {
+            Files.move(f.toPath(), File(current, "work.json.corrupt").toPath(), REPLACE_EXISTING)
+            Work()
+        }
     }
 
-    /** Atomik yazar; sayfalarin referans vermedigi jpg dosyalarini siler. */
+    /** Atomik yazar. Resim dosyalarina dokunmaz (bkz. deleteImage). */
     fun save(work: Work) {
         current.mkdirs()
         val tmp = File(current, "work.json.tmp")
@@ -45,8 +56,6 @@ class WorkStore(dir: File) {
         } catch (e: AtomicMoveNotSupportedException) {
             Files.move(tmp.toPath(), target.toPath(), REPLACE_EXISTING)
         }
-        val keep = work.pages.map { it.imageFile }.toSet()
-        current.listFiles { f -> f.extension == "jpg" && f.name !in keep }?.forEach { it.delete() }
     }
 
     /** jpg'i yazar ve yeni Page dondurur; work.json'a EKLEMEZ, cagiran ekleyip save() cagirmali. */
@@ -58,7 +67,18 @@ class WorkStore(dir: File) {
         return page
     }
 
-    fun imageBytes(page: Page): ByteArray = File(current, page.imageFile).readBytes()
+    fun imageBytes(page: Page): ByteArray = imagePath(page).readBytes()
+
+    /** Yalnizca bu sayfanin jpg'ini siler. */
+    fun deleteImage(page: Page) {
+        imagePath(page).delete()
+    }
+
+    private fun imagePath(page: Page): File {
+        val n = page.imageFile
+        require(n == File(n).name && '/' !in n && '\\' !in n && n != "..") { "gecersiz imageFile" }
+        return File(current, n)
+    }
 
     fun clear() {
         current.deleteRecursively()

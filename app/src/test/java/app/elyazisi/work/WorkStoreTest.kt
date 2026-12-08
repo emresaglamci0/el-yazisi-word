@@ -4,6 +4,7 @@ import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,12 +46,32 @@ class WorkStoreTest {
         assertTrue(s.load().pages.isEmpty())
     }
 
-    @Test fun saveRemovesOrphanImages() {
+    @Test fun deleteImageRemovesOnlyThatFile() {
         val s = WorkStore(tmp.root)
-        val keep = s.addImage(byteArrayOf(1))
-        val drop = s.addImage(byteArrayOf(2))
-        s.save(Work(listOf(keep)))
-        assertTrue(File(tmp.root, "current/${keep.imageFile}").exists())
-        assertFalse(File(tmp.root, "current/${drop.imageFile}").exists())
+        val a = s.addImage(byteArrayOf(1))
+        val b = s.addImage(byteArrayOf(2))
+        s.deleteImage(a)
+        assertFalse(File(tmp.root, "current/${a.imageFile}").exists())
+        assertTrue(File(tmp.root, "current/${b.imageFile}").exists())
+    }
+
+    @Test fun corruptJsonIsBackedUpAndImagesKept() {
+        val s = WorkStore(tmp.root)
+        val p = s.addImage(byteArrayOf(1))
+        val bad = "{bozuk".toByteArray()
+        File(tmp.root, "current/work.json").writeBytes(bad)
+        assertTrue(s.load().pages.isEmpty())
+        assertArrayEquals(bad, File(tmp.root, "current/work.json.corrupt").readBytes())
+        s.save(Work())
+        assertTrue(File(tmp.root, "current/${p.imageFile}").exists())
+    }
+
+    @Test fun rejectsTraversalImageFile() {
+        val s = WorkStore(tmp.root)
+        for (name in listOf("../x.jpg", "a/b.jpg", "a\\b.jpg", "..")) {
+            val p = Page("i", name)
+            assertThrows(IllegalArgumentException::class.java) { s.imageBytes(p) }
+            assertThrows(IllegalArgumentException::class.java) { s.deleteImage(p) }
+        }
     }
 }
