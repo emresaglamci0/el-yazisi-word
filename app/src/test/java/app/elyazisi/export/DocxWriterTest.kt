@@ -39,4 +39,12 @@ class DocxWriterTest {
         DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(ByteArrayInputStream(doc.toByteArray(Charsets.UTF_8)))
     }
+
+    @Test fun dropsIllegalXmlCharsKeepsEmojiAndSplitsLoneCr() {
+        val doc = parts(listOf("a\u0000b\u000Bc\rd 😀 \uD83D x")).getValue("word/document.xml")
+        assertTrue(doc.contains(">abc<"))
+        assertTrue(doc.contains(">d 😀  x<"))
+        DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(ByteArrayInputStream(doc.toByteArray(Charsets.UTF_8)))
+    }
 }

@@ -23,13 +23,20 @@ object DocxWriter {
         "<Relationship Id=\"rId1\" Type=\"$R/officeDocument\" Target=\"word/document.xml\"/>" +
         "</Relationships>"
 
-    private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    // XML 1.0 illegal: control chars, U+FFFE/FFFF, lone surrogates (valid pairs survive).
+    private val illegal = Regex(
+        "[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFE\\uFFFF]" +
+            "|[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])|(?<![\\uD800-\\uDBFF])[\\uDC00-\\uDFFF]"
+    )
+    private val lineBreak = Regex("\r\n|\r|\n")
+
+    private fun esc(s: String) = illegal.replace(s, "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     fun write(pages: List<String>, out: OutputStream) {
         val body = StringBuilder()
         pages.forEachIndexed { i, page ->
             if (i > 0) body.append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>")
-            for (line in page.replace("\r\n", "\n").split("\n")) {
+            for (line in page.split(lineBreak)) {
                 if (line.isEmpty()) body.append("<w:p/>")
                 else body.append("<w:p><w:r><w:t xml:space=\"preserve\">").append(esc(line)).append("</w:t></w:r></w:p>")
             }
