@@ -1,0 +1,42 @@
+package app.elyazisi.export
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DocxWriterTest {
+    private fun parts(pages: List<String>): Map<String, String> {
+        val bos = ByteArrayOutputStream()
+        DocxWriter.write(pages, bos)
+        val zin = ZipInputStream(ByteArrayInputStream(bos.toByteArray()))
+        val m = mutableMapOf<String, String>()
+        while (true) {
+            val e = zin.nextEntry ?: break
+            m[e.name] = zin.readBytes().toString(Charsets.UTF_8)
+        }
+        return m
+    }
+
+    @Test fun containsRequiredParts() {
+        val m = parts(listOf("a"))
+        assertTrue(m.keys.containsAll(listOf("[Content_Types].xml", "_rels/.rels", "word/document.xml")))
+    }
+
+    @Test fun oneParagraphPerLineAndPageBreakBetweenPages() {
+        val doc = parts(listOf("a\nb", "c")).getValue("word/document.xml")
+        assertEquals(3, Regex("<w:t xml:space=\"preserve\">").findAll(doc).count())
+        assertEquals(1, Regex("w:type=\"page\"").findAll(doc).count())
+    }
+
+    @Test fun escapesXmlAndKeepsTurkish() {
+        val doc = parts(listOf("Ş & ğ <ı> \"İ\"")).getValue("word/document.xml")
+        assertTrue(doc.contains("Ş &amp; ğ &lt;ı&gt;"))
+        assertTrue(doc.contains("İ"))
+        DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(ByteArrayInputStream(doc.toByteArray(Charsets.UTF_8)))
+    }
+}

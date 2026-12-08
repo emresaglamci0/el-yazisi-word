@@ -1,0 +1,48 @@
+package app.elyazisi.export
+
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Minimal .docx writer: one paragraph per line, page break between pages. */
+object DocxWriter {
+    private const val DECL = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+    private const val W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    private const val R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+    private val contentTypes = DECL +
+        "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+        "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+        "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+        "<Override PartName=\"/word/document.xml\" " +
+        "ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+        "</Types>"
+
+    private val rels = DECL +
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+        "<Relationship Id=\"rId1\" Type=\"$R/officeDocument\" Target=\"word/document.xml\"/>" +
+        "</Relationships>"
+
+    private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+    fun write(pages: List<String>, out: OutputStream) {
+        val body = StringBuilder()
+        pages.forEachIndexed { i, page ->
+            if (i > 0) body.append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>")
+            for (line in page.replace("\r\n", "\n").split("\n")) {
+                if (line.isEmpty()) body.append("<w:p/>")
+                else body.append("<w:p><w:r><w:t xml:space=\"preserve\">").append(esc(line)).append("</w:t></w:r></w:p>")
+            }
+        }
+        val doc = DECL + "<w:document xmlns:w=\"$W\" xmlns:r=\"$R\"><w:body>$body" +
+            "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/></w:sectPr></w:body></w:document>"
+
+        val zip = ZipOutputStream(out)
+        for ((name, text) in listOf("[Content_Types].xml" to contentTypes, "_rels/.rels" to rels, "word/document.xml" to doc)) {
+            zip.putNextEntry(ZipEntry(name))
+            zip.write(text.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+        zip.finish() // finish, not close: caller owns the stream
+    }
+}
