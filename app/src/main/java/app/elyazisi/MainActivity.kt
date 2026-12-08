@@ -2,7 +2,10 @@ package app.elyazisi
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -65,6 +68,7 @@ class MainActivity : ComponentActivity() {
                 reader = GeminiPageReader(http, apiKey = { keys.load() ?: throw ReadError.InvalidKey }),
                 keys = keys,
                 provision = provisioner::provision,
+                ping = { GeminiPageReader(http, { "" }).ping(it) },
             )
         }
     }
@@ -77,7 +81,7 @@ class MainActivity : ComponentActivity() {
             try {
                 vm.addScanned(withContext(Dispatchers.IO) { uris.map { scannedJpeg(contentResolver, it) } })
             } catch (e: Exception) {
-                toast(R.string.msg_scan_failed)
+                toast(R.string.msg_page_read_failed)
             }
         }
     }
@@ -98,7 +102,7 @@ class MainActivity : ComponentActivity() {
                         Screen.SETUP -> SetupScreen(state, onGoogle = { vm.setup(auth::accessToken) }, onFallback = { vm.show(Screen.FALLBACK) })
                         Screen.FALLBACK -> {
                             BackHandler { vm.show(Screen.SETUP) }
-                            FallbackScreen { vm.show(Screen.SETUP) }
+                            FallbackScreen(state, vm::submitManualKey, ::openStudio, ::clipboardText) { vm.show(Screen.SETUP) }
                         }
                         Screen.PAGES -> PagesScreen(state, vm, onScan = ::scan)
                         Screen.REVIEW -> ReviewScreen(state, vm, onExport = ::export)
@@ -107,6 +111,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun openStudio() = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
+
+    private fun clipboardText(): String? =
+        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString()
 
     private fun scan() {
         val options = GmsDocumentScannerOptions.Builder()

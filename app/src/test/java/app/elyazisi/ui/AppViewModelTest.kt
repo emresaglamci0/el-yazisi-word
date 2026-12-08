@@ -60,8 +60,9 @@ class AppViewModelTest {
         return pages
     }
 
-    private fun vm(reader: PageReader, keys: KeySource = FakeKeys(), provision: suspend (String, (app.elyazisi.key.ProvisionStep) -> Unit) -> String = { _, _ -> "yeni" }) =
-        AppViewModel(store(), reader, keys, provision, dispatcher)
+    private fun vm(reader: PageReader, keys: KeySource = FakeKeys(), provision: suspend (String, (app.elyazisi.key.ProvisionStep) -> Unit) -> String = { _, _ -> "yeni" },
+        ping: suspend (String) -> Boolean = { true },
+    ) = AppViewModel(store(), reader, keys, provision, ping, dispatcher)
 
     @Test fun quotaMidBatchKeepsDonePages() = runTest {
         seed(PageStatus.PENDING, PageStatus.PENDING, PageStatus.PENDING)
@@ -162,5 +163,26 @@ class AppViewModelTest {
         advanceUntilIdle()
         assertEquals("yeni", keys.key)
         assertEquals(Screen.PAGES, vm.state.value.screen)
+    }
+
+    @Test fun manualKeySavedOnPing() = runTest {
+        val keys = FakeKeys(null)
+        val vm = vm(FakeReader { "" }, keys, ping = { it == "AIzaX" })
+        advanceUntilIdle()
+        vm.submitManualKey("AIzaX")
+        advanceUntilIdle()
+        assertEquals("AIzaX", keys.key)
+        assertEquals(Screen.PAGES, vm.state.value.screen)
+    }
+
+    @Test fun manualKeyRejectedWhenPingFails() = runTest {
+        val keys = FakeKeys(null)
+        val vm = vm(FakeReader { "" }, keys, ping = { false })
+        advanceUntilIdle()
+        vm.submitManualKey("AIzaX")
+        advanceUntilIdle()
+        assertNull(keys.key)
+        assertEquals(Msg.KEY_REJECTED, vm.state.value.message)
+        assertEquals(Screen.SETUP, vm.state.value.screen)
     }
 }

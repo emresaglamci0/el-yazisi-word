@@ -20,7 +20,12 @@
     <string name="msg_export_failed">Dosya kaydedilemedi.</string>
     <string name="msg_permission_needed">Kaydetmek için depolama izni gerekiyor.</string>
     <string name="msg_scan_failed">Tarayıcı açılamadı.</string>
-    <string name="fallback_soon">Bu yol yakında eklenecek.</string>
+    <string name="msg_key_rejected">Anahtar çalışmadı, tekrar kopyalamayı dene.</string>
+    <string name="msg_page_read_failed">Sayfa okunamadı, tekrar tara.</string>
+    <string name="fallback_steps">Açılan sayfada Google ile giriş yap, \"Create API key\"e bas ve anahtarı kopyala. Sonra bu uygulamaya dön; anahtar otomatik alınır.</string>
+    <string name="btn_open_studio">AI Studio\'yu aç</string>
+    <string name="hint_key">Anahtarı buraya yapıştır</string>
+    <string name="btn_save_key">Kaydet</string>
     <string name="empty_pages">Henüz sayfa yok. \"Sayfa tara\"ya bas.</string>
     <string name="page_number">Sayfa %1$d</string>
     <string name="status_failed">Okunamadı</string>

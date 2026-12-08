@@ -26,10 +26,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+private val KEY_RE = Regex("^AIza[0-9A-Za-z_-]{35}$")
+
+fun extractKey(clip: String?): String? = clip?.trim()?.takeIf { KEY_RE.matches(it) }
+
 enum class Screen { SETUP, FALLBACK, PAGES, REVIEW }
 
 /** Mapped to strings.xml by the screens; kept as an enum so the ViewModel stays JVM-testable. */
-enum class Msg { NO_INTERNET, QUOTA, NOT_TEST_USER, AUTH_CANCELLED, SETUP_FAILED, KEY_INVALID, LOAD_FAILED, SAVE_FAILED }
+enum class Msg { NO_INTERNET, QUOTA, NOT_TEST_USER, AUTH_CANCELLED, SETUP_FAILED, KEY_INVALID, KEY_REJECTED, LOAD_FAILED, SAVE_FAILED }
 
 data class UiState(
     val screen: Screen,
@@ -47,6 +51,7 @@ class AppViewModel(
     private val keys: KeySource,
     private val provision: suspend (String, (ProvisionStep) -> Unit) -> String =
         { _, _ -> throw ProvisionException(ProvisionException.Kind.FAILED, "not wired") },
+    private val ping: suspend (String) -> Boolean = { false },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _state = MutableStateFlow(UiState(if (keys.load() != null) Screen.PAGES else Screen.SETUP))
@@ -89,12 +94,32 @@ class AppViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AuthException) {
-                _state.update { it.copy(message = if (e.notTestUser) Msg.NOT_TEST_USER else Msg.AUTH_CANCELLED) }
+                when {
+                    e.notTestUser -> _state.update { it.copy(message = Msg.NOT_TEST_USER) }
+                    e.cancelled -> _state.update { it.copy(message = Msg.AUTH_CANCELLED) }
+                    else -> _state.update { it.copy(message = Msg.SETUP_FAILED, highlightFallback = true) }
+                }
             } catch (e: ProvisionException) {
                 if (e.kind == ProvisionException.Kind.NETWORK) _state.update { it.copy(message = Msg.NO_INTERNET) }
                 else _state.update { it.copy(message = Msg.SETUP_FAILED, highlightFallback = true) }
             } catch (e: Exception) {
                 _state.update { it.copy(message = Msg.SETUP_FAILED, highlightFallback = true) }
+            } finally {
+                _state.update { it.copy(settingUp = false) }
+            }
+        }
+    }
+
+    fun submitManualKey(key: String) {
+        if (_state.value.settingUp) return
+        _state.update { it.copy(settingUp = true, message = null) }
+        viewModelScope.launch {
+            try {
+                val ok = try { withContext(io) { ping(key) } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                if (ok) {
+                    withContext(io) { keys.save(key) }
+                    _state.update { it.copy(screen = Screen.PAGES) }
+                } else _state.update { it.copy(message = Msg.KEY_REJECTED) }
             } finally {
                 _state.update { it.copy(settingUp = false) }
             }

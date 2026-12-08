@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
-class AuthException(val notTestUser: Boolean, message: String) : Exception(message)
+class AuthException(val notTestUser: Boolean, message: String, val cancelled: Boolean = false) : Exception(message)
 
 /**
  * Must be constructed before the activity reaches STARTED (e.g. as a property initialised
@@ -40,9 +40,8 @@ class GoogleAuth(private val activity: ComponentActivity) {
                 val deferred = CompletableDeferred<ActivityResult>().also { pending = it }
                 launcher.launch(IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build())
                 val r = try { deferred.await() } finally { pending = null }
-                if (r.resultCode != Activity.RESULT_OK || r.data == null) {
-                    throw AuthException(false, "Giris iptal edildi")
-                }
+                if (r.resultCode == Activity.RESULT_CANCELED) throw AuthException(false, "Giris iptal edildi", cancelled = true)
+                if (r.resultCode != Activity.RESULT_OK || r.data == null) throw AuthException(false, "Giris tamamlanamadi")
                 result = client.getAuthorizationResultFromIntent(r.data)
             }
             result.accessToken ?: throw AuthException(false, "Erisim anahtari alinamadi")
