@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -22,6 +23,17 @@ object Exporter {
     fun fileName(now: LocalDateTime, ext: String): String =
         "elyazisi-${now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))}.$ext"
 
+    /** Returns [name], or "base (n).ext" with the smallest n >= 1 for which [exists] is false. */
+    fun freeName(name: String, exists: (String) -> Boolean): String {
+        if (!exists(name)) return name
+        val dot = name.lastIndexOf('.')
+        val base = if (dot < 0) name else name.substring(0, dot)
+        val ext = if (dot < 0) "" else name.substring(dot)
+        var n = 1
+        while (exists("$base ($n)$ext")) n++
+        return "$base ($n)$ext"
+    }
+
     /**
      * Saves into the public Downloads folder and returns a Uri usable for sharing.
      * On API 26-28 the caller must already hold WRITE_EXTERNAL_STORAGE (runtime permission).
@@ -30,8 +42,14 @@ object Exporter {
         if (Build.VERSION.SDK_INT < 29) {
             val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             dir.mkdirs()
-            val file = File(dir, name)
-            file.outputStream().use(write)
+            val file = File(dir, freeName(name) { File(dir, it).exists() })
+            try {
+                file.outputStream().use(write)
+            } catch (e: Throwable) {
+                file.delete()
+                throw e
+            }
+            MediaScannerConnection.scanFile(context, arrayOf(file.path), arrayOf(mime), null)
             return FileProvider.getUriForFile(context, "app.elyazisi.files", file)
         }
         val resolver = context.contentResolver
