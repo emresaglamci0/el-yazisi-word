@@ -195,13 +195,19 @@ class AppViewModel(
         }
     }
 
+    /** Adds to the open project; if it is gone, the scan becomes a new project instead of being lost. */
     fun addPages(jpegs: List<ByteArray>) {
-        val pid = _state.value.open?.id ?: return
         if (jpegs.isEmpty()) return
+        val pid = _state.value.open?.id ?: return newProjectFromScan(jpegs)
         viewModelScope.launch {
             try {
                 // Under the lock so a concurrent delete cannot leave stray images behind.
-                val added = saveLock.withLock { withContext(io) { if (store.exists(pid)) jpegs.map { store.addImage(pid, it) } else null } } ?: return@launch
+                val added = saveLock.withLock { withContext(io) { if (store.exists(pid)) jpegs.map { store.addImage(pid, it) } else null } }
+                if (added == null) {
+                    forget(pid)
+                    newProjectFromScan(jpegs)
+                    return@launch
+                }
                 change(pid) { it.copy(pages = it.pages + added) }
                 _state.update { it.copy(addedCount = added.size, message = Msg.PAGES_ADDED) }
             } catch (e: IOException) {
@@ -222,7 +228,13 @@ class AppViewModel(
         viewModelScope.launch(io) { store.deleteImage(pid, page) }
     }
 
-    fun editText(pageId: String, text: String) = changeOpen { p -> p.copy(pages = p.pages.map { if (it.id == pageId) it.copy(text = text) else it }) }
+    /** A failed page the user typed in counts as read. */
+    fun editText(pageId: String, text: String) = changeOpen { p ->
+        p.copy(pages = p.pages.map {
+            if (it.id != pageId) it
+            else it.copy(text = text, status = if (it.status == PageStatus.FAILED && text.isNotBlank()) PageStatus.DONE else it.status)
+        })
+    }
 
     fun rename(name: String) = changeOpen { p -> name.trim().takeIf { it.isNotEmpty() }?.let { p.copy(name = it) } }
 
@@ -261,7 +273,8 @@ class AppViewModel(
         val ids = only?.let { listOf(it) } ?: find(pid)?.pages.orEmpty().filter { it.status != PageStatus.DONE }.map { it.id }
         for ((i, pageId) in ids.withIndex()) {
             val page = find(pid)?.pages?.find { it.id == pageId } ?: continue
-            _state.update { it.copy(progress = i + 1 to ids.size, message = null) }
+            // Clears old errors, but lets "N sayfa eklendi" finish showing.
+            _state.update { it.copy(progress = i + 1 to ids.size, message = it.message.takeIf { m -> m == Msg.PAGES_ADDED }) }
             val text: String? = try {
                 withContext(io) { reader.read(store.imageBytes(pid, page)) }
             } catch (e: CancellationException) {

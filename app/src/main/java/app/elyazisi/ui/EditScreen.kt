@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +22,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -32,7 +36,7 @@ import app.elyazisi.ui.theme.LocalPalette
 import app.elyazisi.work.PageStatus
 
 @Composable
-fun EditScreen(state: UiState, vm: AppViewModel) {
+fun EditScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostState) {
     val p = state.open ?: return
     val index = p.pages.indexOfFirst { it.id == state.editingPageId }
     val page = p.pages.getOrNull(index) ?: return
@@ -46,16 +50,20 @@ fun EditScreen(state: UiState, vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TopBar(stringResource(R.string.page_number, index + 1), onBack = { vm.show(Screen.PROJECT) })
-        Surface(
-            Modifier.weight(1f).fillMaxWidth().clipToBounds(), shape = cardShape(),
-            color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, Color(LocalPalette.current.border)),
-        ) {
-            PageImage(
-                page, { vm.imageBytes(p.id, it) },
-                Modifier.fillMaxSize().transformable(zoom)
-                    .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
-                edge = 2000, scale = ContentScale.Fit,
-            )
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Surface(
+                Modifier.fillMaxSize().clipToBounds(), shape = cardShape(),
+                color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, Color(LocalPalette.current.border)),
+            ) {
+                PageImage(
+                    page, { vm.imageBytes(p.id, it) },
+                    Modifier.fillMaxSize().transformable(zoom)
+                        .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+                    edge = 2000, scale = ContentScale.Fit, atMost = true,
+                )
+            }
+            // Over the photo, not over the text being typed.
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         OutlinedTextField(

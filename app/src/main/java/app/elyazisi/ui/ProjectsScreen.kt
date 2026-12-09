@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,26 +33,29 @@ import app.elyazisi.ui.theme.LocalPalette
 import app.elyazisi.work.Project
 
 @Composable
-fun ProjectsScreen(state: UiState, vm: AppViewModel, onScan: () -> Unit) {
+fun ProjectsScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostState, onScan: () -> Unit) {
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         TopBar(stringResource(R.string.projelerim), onBack = null) {
             GlyphButton(GLYPH_SETTINGS, R.string.ayarlar, { vm.show(Screen.SETTINGS) })
         }
-        if (state.projects.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 12.dp)) {
+            if (state.projects.isEmpty()) {
                 Text(
-                    stringResource(R.string.ilk_sayfa_tara), style = MaterialTheme.typography.titleMedium,
+                    stringResource(R.string.ilk_sayfa_tara), Modifier.align(Alignment.Center).padding(24.dp),
+                    style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            } else {
+                LazyVerticalGrid(
+                    GridCells.Fixed(2), Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(state.projects, key = { it.id }) { p -> ProjectCard(p, now, vm) { vm.openProject(p.id) } }
+                }
             }
-        } else {
-            LazyVerticalGrid(
-                GridCells.Fixed(2), Modifier.weight(1f).padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(state.projects, key = { it.id }) { p -> ProjectCard(p, now, vm) { vm.openProject(p.id) } }
-            }
+            // Above the main button, never over it.
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         PrimaryButton(stringResource(R.string.sayfa_tara), onScan)
     }

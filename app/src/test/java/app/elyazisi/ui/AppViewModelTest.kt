@@ -417,4 +417,32 @@ class AppViewModelTest {
         assertEquals(Screen.SETUP, vm.state.value.screen)
         assertEquals(listOf(p.id), vm.state.value.projects.map { it.id })
     }
+
+    @Test fun failedPageEditedBecomesDone() = runTest {
+        val p = seed(PageStatus.FAILED, PageStatus.FAILED)
+        val vm = vm()
+        advanceUntilIdle()
+        vm.openProject(p.id); advanceUntilIdle()
+        vm.editText(p.pages[0].id, "elle yazdim")
+        vm.editText(p.pages[1].id, "  ")
+        advanceUntilIdle()
+        assertEquals(listOf(PageStatus.DONE, PageStatus.FAILED), saved(p.id).pages.map { it.status })
+    }
+
+    @Test fun addPagesToMissingProjectCreatesNewProject() = runTest {
+        val p = seed(PageStatus.DONE)
+        val vm = vm()
+        advanceUntilIdle()
+        vm.openProject(p.id); advanceUntilIdle()
+        store().delete(p.id) // gone behind the VM's back
+        vm.addPages(listOf(byteArrayOf(9), byteArrayOf(10)))
+        advanceUntilIdle()
+        val open = vm.state.value.open!!
+        assertTrue(open.id != p.id)
+        assertEquals(2, saved(open.id).pages.size)
+        assertEquals(listOf(open.id), vm.state.value.projects.map { it.id })
+        assertEquals(Screen.PROJECT, vm.state.value.screen)
+        assertEquals(Msg.PAGES_ADDED, vm.state.value.message)
+        assertEquals(2, vm.state.value.addedCount)
+    }
 }

@@ -21,6 +21,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,7 +49,7 @@ import app.elyazisi.work.expiresWithinDay
 enum class ExportKind { WORD, PDF, SHARE }
 
 @Composable
-fun ProjectScreen(state: UiState, vm: AppViewModel, onAddPages: () -> Unit, onExport: (ExportKind) -> Unit) {
+fun ProjectScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostState, onAddPages: () -> Unit, onExport: (ExportKind) -> Unit) {
     val p = state.open ?: return
     val now = System.currentTimeMillis()
     val busy = state.readingProjectId == p.id
@@ -56,7 +58,7 @@ fun ProjectScreen(state: UiState, vm: AppViewModel, onAddPages: () -> Unit, onEx
     var deletingPage by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TopBar(p.name, onBack = vm::closeProject, Modifier.clickable { renaming = true }) {
+        TopBar(p.name, onBack = vm::closeProject, Modifier.clickable(onClickLabel = stringResource(R.string.yeniden_adlandir)) { renaming = true }) {
             var menu by remember { mutableStateOf(false) }
             Box {
                 GlyphButton(GLYPH_MENU, R.string.menu, { menu = true })
@@ -67,15 +69,19 @@ fun ProjectScreen(state: UiState, vm: AppViewModel, onAddPages: () -> Unit, onEx
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            itemsIndexed(p.pages, key = { _, pg -> pg.id }) { i, page ->
-                PageRow(p, page, i, busy, vm, onDelete = { deletingPage = page.id })
-            }
-            item {
-                OutlinedButton(onAddPages, Modifier.fillMaxWidth().height(48.dp), enabled = !busy, shape = cardShape()) {
-                    Text(stringResource(R.string.sayfa_ekle))
+        Box(Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(p.pages, key = { _, pg -> pg.id }) { i, page ->
+                    PageRow(p, page, i, busy, vm, onDelete = { deletingPage = page.id })
+                }
+                item {
+                    OutlinedButton(onAddPages, Modifier.fillMaxWidth().height(48.dp), enabled = !busy, shape = cardShape()) {
+                        Text(stringResource(R.string.sayfa_ekle))
+                    }
                 }
             }
+            // Above the main action, never over it.
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         MainAction(state, p, busy, vm, onExport)
         RetentionRow(p, now, vm)
@@ -110,23 +116,33 @@ private fun PageRow(p: Project, page: Page, i: Int, busy: Boolean, vm: AppViewMo
     }
 }
 
-/** Read while anything is unread; once all pages are read, export. */
+/** Reading comes first while pages are unread; export is offered as soon as any page has text, and leads once all are read. */
 @Composable
 private fun MainAction(state: UiState, p: Project, busy: Boolean, vm: AppViewModel, onExport: (ExportKind) -> Unit) {
-    when {
-        p.pages.isEmpty() -> {}
-        busy -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val (i, n) = state.progress ?: (0 to 0)
-            Text(stringResource(R.string.okunuyor, i, n), style = MaterialTheme.typography.bodyMedium)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+    val unread = p.pages.any { it.status != PageStatus.DONE }
+    val exportable = p.pages.any { it.status == PageStatus.DONE || it.text.isNotBlank() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            busy -> {
+                val (i, n) = state.progress ?: (0 to 0)
+                Text(stringResource(R.string.okunuyor, i, n), style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            p.id in state.queued -> Text(stringResource(R.string.sirada), style = MaterialTheme.typography.bodyMedium)
+            unread -> PrimaryButton(stringResource(R.string.oku), vm::readAll)
         }
-        p.id in state.queued -> Text(stringResource(R.string.sirada), style = MaterialTheme.typography.bodyMedium)
-        p.pages.any { it.status != PageStatus.DONE } -> PrimaryButton(stringResource(R.string.oku), vm::readAll)
-        else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton(stringResource(R.string.word), { onExport(ExportKind.WORD) }, Modifier.weight(1f))
-            OutlinedButton({ onExport(ExportKind.PDF) }, Modifier.weight(1f).height(56.dp), shape = cardShape()) { Text(stringResource(R.string.pdf)) }
-            OutlinedButton({ onExport(ExportKind.SHARE) }, Modifier.weight(1f).height(56.dp), shape = cardShape()) { Text(stringResource(R.string.paylas)) }
-        }
+        if (exportable) ExportRow(primary = !unread, enabled = !busy, onExport)
+    }
+}
+
+@Composable
+private fun ExportRow(primary: Boolean, enabled: Boolean, onExport: (ExportKind) -> Unit) {
+    val h = if (primary) 56.dp else 48.dp
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (primary) PrimaryButton(stringResource(R.string.word), { onExport(ExportKind.WORD) }, Modifier.weight(1f), enabled)
+        else OutlinedButton({ onExport(ExportKind.WORD) }, Modifier.weight(1f).height(h), enabled, shape = cardShape()) { Text(stringResource(R.string.word)) }
+        OutlinedButton({ onExport(ExportKind.PDF) }, Modifier.weight(1f).height(h), enabled, shape = cardShape()) { Text(stringResource(R.string.pdf)) }
+        OutlinedButton({ onExport(ExportKind.SHARE) }, Modifier.weight(1f).height(h), enabled, shape = cardShape()) { Text(stringResource(R.string.paylas)) }
     }
 }
 

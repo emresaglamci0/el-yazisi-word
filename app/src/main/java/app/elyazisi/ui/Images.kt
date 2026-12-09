@@ -32,22 +32,24 @@ fun scannedJpeg(resolver: ContentResolver, uri: Uri): ByteArray {
     return ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
 }
 
-/** Decodes with the largest power-of-two sample that keeps the long edge >= [edge]. */
-private fun decodeSampled(bytes: ByteArray, edge: Int): Bitmap? {
+/** Decodes with the largest power-of-two sample that keeps the long edge >= [edge]; with [atMost], the smallest that brings it <= [edge]. */
+private fun decodeSampled(bytes: ByteArray, edge: Int, atMost: Boolean = false): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= edge) sample *= 2
+    val long = maxOf(bounds.outWidth, bounds.outHeight)
+    if (atMost) while (long / sample > edge) sample *= 2
+    else while (long / (sample * 2) >= edge) sample *= 2
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
 /** The page image decoded for [edge] px, cropped to fill; a lined blank sheet while loading or if unreadable. */
 @Composable
-fun PageImage(page: Page?, load: (Page) -> ByteArray, modifier: Modifier = Modifier, edge: Int = 400, scale: ContentScale = ContentScale.Crop) {
+fun PageImage(page: Page?, load: (Page) -> ByteArray, modifier: Modifier = Modifier, edge: Int = 400, scale: ContentScale = ContentScale.Crop, atMost: Boolean = false) {
     val image by produceState<ImageBitmap?>(null, page?.id, edge) {
         value = page?.let {
             withContext(Dispatchers.IO) {
-                try { decodeSampled(load(it), edge)?.asImageBitmap() } catch (e: IOException) { null }
+                try { decodeSampled(load(it), edge, atMost)?.asImageBitmap() } catch (e: IOException) { null }
             }
         }
     }

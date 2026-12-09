@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +58,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 fun GlyphButton(glyph: String, @StringRes desc: Int, onClick: () -> Unit, enabled: Boolean = true) {
     val label = stringResource(desc)
     IconButton(onClick, Modifier.semantics { contentDescription = label }, enabled = enabled) {
-        Text(glyph, fontSize = 22.sp)
+        Text(glyph, Modifier.clearAndSetSemantics {}, fontSize = 22.sp)
     }
 }
 

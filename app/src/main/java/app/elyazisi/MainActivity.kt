@@ -17,10 +17,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -29,10 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -101,7 +97,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val jpegs = withContext(Dispatchers.IO) { uris.map { scannedJpeg(contentResolver, it) } }
-                if (scanTarget == ScanTarget.ADD_TO_OPEN) vm.addPages(jpegs) else vm.newProjectFromScan(jpegs)
+                // The open project may have closed meanwhile; then the scan still becomes a project.
+                if (scanTarget == ScanTarget.ADD_TO_OPEN && vm.state.value.open != null) vm.addPages(jpegs) else vm.newProjectFromScan(jpegs)
             } catch (e: Exception) {
                 toast(R.string.msg_page_read_failed)
             }
@@ -133,8 +130,9 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                         val state by vm.state.collectAsState()
-                        Screens(state)
-                        if (state.screen != Screen.SETUP && state.screen != Screen.FALLBACK) Messages(state, Modifier.align(Alignment.BottomCenter))
+                        val snackbar = remember { SnackbarHostState() }
+                        Screens(state, snackbar)
+                        if (state.screen != Screen.SETUP && state.screen != Screen.FALLBACK) Messages(state, snackbar)
                     }
                 }
             }
@@ -147,33 +145,32 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Screens(state: UiState) {
+    private fun Screens(state: UiState, snackbar: SnackbarHostState) {
         when (state.screen) {
             Screen.SETUP -> SetupScreen(state, onGoogle = { vm.setup(auth::accessToken) }, onFallback = { vm.show(Screen.FALLBACK) })
             Screen.FALLBACK -> {
                 BackHandler { vm.show(Screen.SETUP) }
                 FallbackScreen(state, vm::submitManualKey, ::openStudio, ::clipboardText) { vm.show(Screen.SETUP) }
             }
-            Screen.PROJECTS -> ProjectsScreen(state, vm, onScan = { scan(ScanTarget.NEW_PROJECT) })
+            Screen.PROJECTS -> ProjectsScreen(state, vm, snackbar, onScan = { scan(ScanTarget.NEW_PROJECT) })
             Screen.PROJECT -> {
                 BackHandler(onBack = vm::closeProject)
-                ProjectScreen(state, vm, onAddPages = { scan(ScanTarget.ADD_TO_OPEN) }, onExport = ::export)
+                ProjectScreen(state, vm, snackbar, onAddPages = { scan(ScanTarget.ADD_TO_OPEN) }, onExport = ::export)
             }
             Screen.EDIT -> {
                 BackHandler { vm.show(Screen.PROJECT) }
-                EditScreen(state, vm)
+                EditScreen(state, vm, snackbar)
             }
             Screen.SETTINGS -> {
                 BackHandler { vm.show(Screen.PROJECTS) }
-                SettingsScreen(vm, themeChoice, ::setTheme)
+                SettingsScreen(vm, snackbar, themeChoice, ::setTheme)
             }
         }
     }
 
-    /** VM messages as a snackbar above the main button; each is cleared once shown. */
+    /** Shows VM messages on the screens' own snackbar host (placed above their buttons); each is cleared once shown. */
     @Composable
-    private fun Messages(state: UiState, modifier: Modifier) {
-        val host = remember { SnackbarHostState() }
+    private fun Messages(state: UiState, host: SnackbarHostState) {
         val msg = state.message
         val text = msg?.let { stringResource(it.res, state.addedCount) }
         LaunchedEffect(msg, text) {
@@ -183,7 +180,6 @@ class MainActivity : ComponentActivity() {
             host.showSnackbar(text, withDismissAction = !info, duration = if (info) SnackbarDuration.Short else SnackbarDuration.Indefinite)
             vm.dismissMessage()
         }
-        SnackbarHost(host, modifier.padding(bottom = 72.dp))
     }
 
     private fun openStudio() = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
