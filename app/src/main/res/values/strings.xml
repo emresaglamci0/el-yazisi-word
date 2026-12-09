@@ -6,7 +6,6 @@
     <string name="privacy">Sayfaların okunmak için Google Gemini\'ye gönderilir. Ücretsiz kullanımda Google bu verileri ürünlerini geliştirmek için kullanabilir.</string>
     <string name="preparing">Hazırlanıyor… (yaklaşık 20 sn)</string>
     <string name="progress">%1$d/%2$d okunuyor…</string>
-    <string name="new_doc_confirm">Şu anki çalışma silinecek, emin misin?</string>
 
     <string name="msg_no_internet">İnternet bağlantısı yok. Sayfaların kaydedildi, bağlanınca tekrar dene.</string>
     <string name="msg_quota">Bugünkü ücretsiz hakkın doldu. Yarın sıfırlanır. Okunan sayfalar kaydedildi.</string>
@@ -14,7 +13,10 @@
     <string name="msg_auth_cancelled">Giriş tamamlanmadı. Tekrar dene.</string>
     <string name="msg_setup_failed">Otomatik kurulum olmadı. \"Başka yolla dene\"ye bas.</string>
     <string name="msg_key_invalid">Anahtar artık çalışmıyor. Lütfen yeniden giriş yap.</string>
-    <string name="msg_recovered">Önceki çalışma okunamadı, yeni belge başlatıldı.</string>
+    <string name="msg_recovered">Bir proje okunamadı, yedeği saklandı.</string>
+    <string name="msg_project_deleted">Bu proje silinmiş.</string>
+    <string name="msg_pages_added">%1$d sayfa eklendi</string>
+    <string name="msg_extend_maxed">En fazla 30 gün</string>
     <string name="msg_load_failed">Kayıtlı çalışma açılamadı. Uygulamayı kapatıp yeniden aç.</string>
     <string name="msg_save_failed">Kaydedilemedi. Telefonda yer olduğundan emin ol.</string>
     <string name="msg_saved">İndirilenler klasörüne kaydedildi</string>
@@ -40,7 +42,6 @@
     <string name="btn_save_word">Word olarak kaydet</string>
     <string name="btn_save_pdf">PDF olarak kaydet</string>
     <string name="btn_share">Paylaş</string>
-    <string name="btn_new_doc">Yeni belge</string>
     <string name="btn_up">Yukarı</string>
     <string name="btn_down">Aşağı</string>
     <string name="btn_delete">Sil</string>

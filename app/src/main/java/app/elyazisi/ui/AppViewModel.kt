@@ -10,8 +10,13 @@ import app.elyazisi.read.PageReader
 import app.elyazisi.read.ReadError
 import app.elyazisi.work.Page
 import app.elyazisi.work.PageStatus
-import app.elyazisi.work.Work
-import app.elyazisi.work.WorkStore
+import app.elyazisi.work.Project
+import app.elyazisi.work.ProjectStore
+import app.elyazisi.work.autoName
+import app.elyazisi.work.canExtend
+import app.elyazisi.work.clampedToClock
+import app.elyazisi.work.extended
+import app.elyazisi.work.touched
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -30,55 +35,70 @@ private val KEY_RE = Regex("^AIza[0-9A-Za-z_-]{35}$")
 
 fun extractKey(clip: String?): String? = clip?.trim()?.takeIf { KEY_RE.matches(it) }
 
-enum class Screen { SETUP, FALLBACK, PAGES, REVIEW }
+enum class Screen { SETUP, FALLBACK, PROJECTS, PROJECT, EDIT, SETTINGS }
 
 /** Mapped to strings.xml by the screens; kept as an enum so the ViewModel stays JVM-testable. */
-enum class Msg { NO_INTERNET, QUOTA, NOT_TEST_USER, AUTH_CANCELLED, SETUP_FAILED, KEY_INVALID, KEY_REJECTED, LOAD_FAILED, SAVE_FAILED, RECOVERED }
+enum class Msg { NO_INTERNET, QUOTA, NOT_TEST_USER, AUTH_CANCELLED, SETUP_FAILED, KEY_INVALID, KEY_REJECTED, LOAD_FAILED, SAVE_FAILED, RECOVERED, PROJECT_DELETED, PAGES_ADDED, EXTEND_MAXED }
 
 data class UiState(
     val screen: Screen,
-    val pages: List<Page> = emptyList(),
+    /** Most recently changed first. */
+    val projects: List<Project> = emptyList(),
+    val open: Project? = null,
+    val editingPageId: String? = null,
+    /** The project being read now; [queued] wait their turn. */
+    val readingProjectId: String? = null,
+    val queued: List<String> = emptyList(),
+    /** (current, total) of [readingProjectId]'s batch. */
+    val progress: Pair<Int, Int>? = null,
     val settingUp: Boolean = false,
     val highlightFallback: Boolean = false,
-    /** (current, total) while reading. */
-    val progress: Pair<Int, Int>? = null,
     val message: Msg? = null,
+    /** Page count behind [Msg.PAGES_ADDED]. */
+    val addedCount: Int = 0,
 )
 
 class AppViewModel(
-    private val store: WorkStore,
+    private val store: ProjectStore,
     private val reader: PageReader,
     private val keys: KeySource,
     private val provision: suspend (String, (ProvisionStep) -> Unit) -> String =
         { _, _ -> throw ProvisionException(ProvisionException.Kind.FAILED, "not wired") },
     private val ping: suspend (String) -> Boolean = { false },
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val today: () -> java.time.LocalDate = java.time.LocalDate::now,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(UiState(if (keys.load() != null) Screen.PAGES else Screen.SETUP))
+    private val _state = MutableStateFlow(UiState(if (keys.load() != null) Screen.PROJECTS else Screen.SETUP))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val saveLock = Mutex()
     private var readJob: Job? = null
-    /** False until load() succeeds: never overwrite a work.json we could not read. */
+    /** False until startup succeeds: never write over projects we could not read. */
     private var loaded = false
 
     private val loadJob: Job = viewModelScope.launch {
         try {
-            val work = withContext(io) { store.load() }
+            val list = withContext(io) {
+                // On failure current/ stays for the next start; other projects still load.
+                try { store.migrateV1(now()) } catch (e: Exception) {}
+                store.purgeExpired(now())
+                store.list().map { p -> p.clampedToClock(now()).also { if (it != p) store.save(it) } }
+            }
             loaded = true
-            _state.update { it.copy(pages = work.pages, message = if (store.recoveredFromCorrupt) Msg.RECOVERED else it.message) }
+            _state.update { it.copy(projects = list, message = if (store.recoveredFromCorrupt) Msg.RECOVERED else it.message) }
         } catch (e: IOException) {
             _state.update { it.copy(message = Msg.LOAD_FAILED) }
         }
     }
 
-    private val pages get() = _state.value.pages
+    private fun find(id: String) = _state.value.projects.find { it.id == id }
 
     fun show(screen: Screen) = _state.update { it.copy(screen = screen, message = null) }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
-    fun imageBytes(page: Page): ByteArray = store.imageBytes(page)
+    fun imageBytes(projectId: String, page: Page): ByteArray = store.imageBytes(projectId, page)
 
     fun setup(getToken: suspend () -> String) {
         if (_state.value.settingUp) return
@@ -88,7 +108,7 @@ class AppViewModel(
                 val token = getToken()
                 val key = withContext(io) { provision(token) {} }
                 withContext(io) { keys.save(key) }
-                _state.update { it.copy(screen = Screen.PAGES) }
+                _state.update { it.copy(screen = Screen.PROJECTS) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AuthException) {
@@ -118,7 +138,7 @@ class AppViewModel(
                     catch (e: Exception) { false }
                 if (ok) {
                     withContext(io) { keys.save(key) }
-                    _state.update { it.copy(screen = Screen.PAGES) }
+                    _state.update { it.copy(screen = Screen.PROJECTS) }
                 } else _state.update { it.copy(message = Msg.KEY_REJECTED) }
             } finally {
                 _state.update { it.copy(settingUp = false) }
@@ -126,82 +146,188 @@ class AppViewModel(
         }
     }
 
-    fun addScanned(jpegs: List<ByteArray>) {
+    fun openProject(id: String) {
+        viewModelScope.launch {
+            loadJob.join()
+            val p = find(id)
+            if (p == null || !withContext(io) { store.exists(id) }) {
+                forget(id)
+                _state.update { it.copy(screen = Screen.PROJECTS, message = Msg.PROJECT_DELETED) }
+            } else _state.update { it.copy(open = p, editingPageId = null, screen = Screen.PROJECT, message = null) }
+        }
+    }
+
+    fun closeProject() = _state.update { it.copy(open = null, editingPageId = null, screen = Screen.PROJECTS, message = null) }
+
+    fun editPage(pageId: String) = _state.update { it.copy(editingPageId = pageId, screen = Screen.EDIT) }
+
+    fun newProjectFromScan(jpegs: List<ByteArray>) {
+        if (jpegs.isEmpty()) return
         viewModelScope.launch {
             loadJob.join()
             if (!loaded) { _state.update { it.copy(message = Msg.SAVE_FAILED) }; return@launch }
             try {
-                val added = withContext(io) { jpegs.map { store.addImage(it) } }
-                setPages(pages + added)
+                val names = _state.value.projects.map { it.name }
+                val p = saveLock.withLock {
+                    withContext(io) {
+                        val c = store.create(autoName(today(), names), now())
+                        try {
+                            c.copy(pages = jpegs.map { store.addImage(c.id, it) }).also { store.save(it) }
+                        } catch (e: Exception) {
+                            store.delete(c.id) // no half-made project
+                            throw e
+                        }
+                    }
+                }
+                put(p)
+                _state.update { it.copy(open = p, editingPageId = null, screen = Screen.PROJECT, addedCount = jpegs.size, message = Msg.PAGES_ADDED) }
             } catch (e: IOException) {
                 _state.update { it.copy(message = Msg.SAVE_FAILED) }
             }
         }
     }
 
-    fun move(from: Int, to: Int) {
-        if (from !in pages.indices || to !in pages.indices) return
-        setPages(pages.toMutableList().apply { add(to, removeAt(from)) })
-    }
-
-    fun delete(id: String) {
-        val page = pages.find { it.id == id } ?: return
-        setPages(pages - page)
-        viewModelScope.launch(io) { store.deleteImage(page) }
-    }
-
-    fun editText(id: String, text: String) = setPages(pages.map { if (it.id == id) it.copy(text = text) else it })
-
-    fun readAll() = read(pages.filter { it.status != PageStatus.DONE }.map { it.id }, toReview = true)
-
-    fun retry(id: String) = read(listOf(id), toReview = false)
-
-    fun newDocument() {
-        if (!loaded) return
-        readJob?.cancel()
-        _state.update { it.copy(pages = emptyList(), progress = null, message = null, screen = Screen.PAGES) }
-        viewModelScope.launch { saveLock.withLock { withContext(io) { store.clear() } } }
-    }
-
-    private fun read(ids: List<String>, toReview: Boolean) {
-        if (!loaded || readJob?.isActive == true) return
-        readJob = viewModelScope.launch {
-            var stopped = false
-            for ((i, id) in ids.withIndex()) {
-                val page = pages.find { it.id == id } ?: continue
-                _state.update { it.copy(progress = i + 1 to ids.size, message = null) }
-                val result: Page? = try {
-                    page.copy(text = withContext(io) { reader.read(store.imageBytes(page)) }, status = PageStatus.DONE)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: ReadError.QuotaExceeded) {
-                    stop(Msg.QUOTA); null
-                } catch (e: ReadError.NoInternet) {
-                    stop(Msg.NO_INTERNET); null
-                } catch (e: ReadError.InvalidKey) {
-                    withContext(io) { keys.clear() }
-                    stop(Msg.KEY_INVALID)
-                    _state.update { it.copy(screen = Screen.SETUP) }
-                    null
-                } catch (e: Exception) {
-                    page.copy(status = PageStatus.FAILED)
-                }
-                if (result == null) { stopped = true; break }
-                setPages(pages.map { if (it.id == id) result else it })
+    fun addPages(jpegs: List<ByteArray>) {
+        val pid = _state.value.open?.id ?: return
+        if (jpegs.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                // Under the lock so a concurrent delete cannot leave stray images behind.
+                val added = saveLock.withLock { withContext(io) { if (store.exists(pid)) jpegs.map { store.addImage(pid, it) } else null } } ?: return@launch
+                change(pid) { it.copy(pages = it.pages + added) }
+                _state.update { it.copy(addedCount = added.size, message = Msg.PAGES_ADDED) }
+            } catch (e: IOException) {
+                _state.update { it.copy(message = Msg.SAVE_FAILED) }
             }
-            _state.update { it.copy(progress = null, screen = if (toReview && it.screen != Screen.SETUP && (if (stopped) pages.any { p -> p.status == PageStatus.DONE } else pages.isNotEmpty())) Screen.REVIEW else it.screen) }
         }
     }
 
-    private fun stop(msg: Msg) = _state.update { it.copy(message = msg) }
+    fun movePage(from: Int, to: Int) = changeOpen { p ->
+        if (from !in p.pages.indices || to !in p.pages.indices) null
+        else p.copy(pages = p.pages.toMutableList().apply { add(to, removeAt(from)) })
+    }
 
-    /** Updates state, then persists the latest pages; the lock makes the last write win. */
-    private fun setPages(newPages: List<Page>) {
+    fun deletePage(pageId: String) {
+        val pid = _state.value.open?.id ?: return
+        val page = find(pid)?.pages?.find { it.id == pageId } ?: return
+        changeOpen { p -> p.copy(pages = p.pages - page) }
+        viewModelScope.launch(io) { store.deleteImage(pid, page) }
+    }
+
+    fun editText(pageId: String, text: String) = changeOpen { p -> p.copy(pages = p.pages.map { if (it.id == pageId) it.copy(text = text) else it }) }
+
+    fun rename(name: String) = changeOpen { p -> name.trim().takeIf { it.isNotEmpty() }?.let { p.copy(name = it) } }
+
+    fun extend() {
+        val p = _state.value.open ?: return
+        if (!p.canExtend(now())) _state.update { it.copy(message = Msg.EXTEND_MAXED) }
+        else change(p.id, touch = false) { it.extended(now()) }
+    }
+
+    fun deleteProject(id: String) {
         if (!loaded) return
-        _state.update { it.copy(pages = newPages) }
+        forget(id)
+        viewModelScope.launch { saveLock.withLock { withContext(io) { store.delete(id) } } }
+    }
+
+    fun readAll() { _state.value.open?.id?.let { enqueue(it, null) } }
+
+    /** Reads one page; while another project is being read, queues this project's unread pages instead. */
+    fun retry(pageId: String) { _state.value.open?.id?.let { enqueue(it, pageId) } }
+
+    private fun enqueue(pid: String, only: String?) {
+        val s = _state.value
+        if (!loaded || pid == s.readingProjectId || pid in s.queued) return
+        _state.update { it.copy(queued = it.queued + pid) }
+        if (s.readingProjectId == null) pump(only)
+    }
+
+    /** Starts the next queued project, or goes idle. */
+    private fun pump(only: String? = null) {
+        val pid = _state.value.queued.firstOrNull()
+        _state.update { it.copy(readingProjectId = pid, queued = it.queued.drop(1), progress = null) }
+        if (pid != null) readJob = viewModelScope.launch { readProject(pid, only); pump() }
+    }
+
+    private suspend fun readProject(pid: String, only: String?) {
+        val ids = only?.let { listOf(it) } ?: find(pid)?.pages.orEmpty().filter { it.status != PageStatus.DONE }.map { it.id }
+        for ((i, pageId) in ids.withIndex()) {
+            val page = find(pid)?.pages?.find { it.id == pageId } ?: continue
+            _state.update { it.copy(progress = i + 1 to ids.size, message = null) }
+            val text: String? = try {
+                withContext(io) { reader.read(store.imageBytes(pid, page)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ReadError.QuotaExceeded) {
+                return stop(Msg.QUOTA)
+            } catch (e: ReadError.NoInternet) {
+                return stop(Msg.NO_INTERNET)
+            } catch (e: ReadError.InvalidKey) {
+                withContext(io) { keys.clear() }
+                stop(Msg.KEY_INVALID)
+                _state.update { it.copy(screen = Screen.SETUP) }
+                return
+            } catch (e: Exception) {
+                null
+            }
+            change(pid) { p ->
+                p.copy(pages = p.pages.map {
+                    if (it.id != pageId) it else if (text == null) it.copy(status = PageStatus.FAILED) else it.copy(text = text, status = PageStatus.DONE)
+                })
+            }
+        }
+    }
+
+    /** A fatal read error stops the whole queue. */
+    private fun stop(msg: Msg) = _state.update { it.copy(message = msg, queued = emptyList()) }
+
+    /** Drops a project from memory and the queue; cancels its read. */
+    private fun forget(id: String) {
+        _state.update { s ->
+            val wasOpen = s.open?.id == id
+            s.copy(
+                projects = s.projects.filter { it.id != id }, queued = s.queued - id,
+                open = if (wasOpen) null else s.open, editingPageId = if (wasOpen) null else s.editingPageId,
+                screen = if (wasOpen && (s.screen == Screen.PROJECT || s.screen == Screen.EDIT)) Screen.PROJECTS else s.screen,
+            )
+        }
+        if (_state.value.readingProjectId == id) { readJob?.cancel(); pump() }
+    }
+
+    private fun changeOpen(f: (Project) -> Project?) { _state.value.open?.id?.let { change(it, f = f) } }
+
+    /** Applies [f] (null = no change) in memory, touching unless told not to, then persists. */
+    private fun change(id: String, touch: Boolean = true, f: (Project) -> Project?) {
+        val p = find(id) ?: return
+        val n = f(p) ?: return
+        put(if (touch) n.touched(now()) else n)
+        persist(id)
+    }
+
+    private fun put(p: Project) = _state.update { s ->
+        s.copy(
+            projects = (s.projects.filter { it.id != p.id } + p).sortedByDescending { it.lastModifiedAt },
+            open = if (s.open?.id == p.id) p else s.open,
+        )
+    }
+
+    /** Saves the latest in-memory copy; the lock makes the last write win. A project gone from disk is dropped, not recreated. */
+    private fun persist(id: String) {
         viewModelScope.launch {
             try {
-                saveLock.withLock { withContext(io) { store.save(Work(pages)) } }
+                val gone = saveLock.withLock {
+                    withContext(io) {
+                        val p = find(id) ?: return@withContext false
+                        if (!store.exists(id)) return@withContext true
+                        store.save(p)
+                        false
+                    }
+                }
+                if (gone) {
+                    val wasOpen = _state.value.open?.id == id
+                    forget(id)
+                    if (wasOpen) _state.update { it.copy(message = Msg.PROJECT_DELETED) }
+                }
             } catch (e: IOException) {
                 _state.update { it.copy(message = Msg.SAVE_FAILED) }
             }

@@ -94,4 +94,7 @@ val Msg.res: Int
         Msg.LOAD_FAILED -> R.string.msg_load_failed
         Msg.SAVE_FAILED -> R.string.msg_save_failed
         Msg.RECOVERED -> R.string.msg_recovered
+        Msg.PROJECT_DELETED -> R.string.msg_project_deleted
+        Msg.PAGES_ADDED -> R.string.msg_pages_added
+        Msg.EXTEND_MAXED -> R.string.msg_extend_maxed
     }

@@ -44,7 +44,7 @@ import app.elyazisi.ui.ReviewScreen
 import app.elyazisi.ui.Screen
 import app.elyazisi.ui.SetupScreen
 import app.elyazisi.ui.scannedJpeg
-import app.elyazisi.work.WorkStore
+import app.elyazisi.work.ProjectStore
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL
@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
             val keys = KeyVault(applicationContext)
             val provisioner = KeyProvisioner(http, ping = { GeminiPageReader(http, { "" }).ping(it) })
             AppViewModel(
-                store = WorkStore(filesDir),
+                store = ProjectStore(filesDir),
                 reader = GeminiPageReader(http, apiKey = { keys.load() ?: throw ReadError.InvalidKey }),
                 keys = keys,
                 provision = provisioner::provision,
@@ -79,7 +79,8 @@ class MainActivity : ComponentActivity() {
         val uris = GmsDocumentScanningResult.fromActivityResultIntent(r.data)?.pages?.map { it.imageUri }.orEmpty()
         lifecycleScope.launch {
             try {
-                vm.addScanned(withContext(Dispatchers.IO) { uris.map { scannedJpeg(contentResolver, it) } })
+                val jpegs = withContext(Dispatchers.IO) { uris.map { scannedJpeg(contentResolver, it) } }
+                if (vm.state.value.open != null) vm.addPages(jpegs) else vm.newProjectFromScan(jpegs)
             } catch (e: Exception) {
                 toast(R.string.msg_page_read_failed)
             }
@@ -104,8 +105,13 @@ class MainActivity : ComponentActivity() {
                             BackHandler { vm.show(Screen.SETUP) }
                             FallbackScreen(state, vm::submitManualKey, ::openStudio, ::clipboardText) { vm.show(Screen.SETUP) }
                         }
-                        Screen.PAGES -> PagesScreen(state, vm, onScan = ::scan)
-                        Screen.REVIEW -> ReviewScreen(state, vm, onExport = ::export)
+                        // Temporary wiring; Task 4 brings the real screens.
+                        Screen.PROJECTS, Screen.SETTINGS -> PagesScreen(state, vm, onScan = ::scan)
+                        Screen.PROJECT -> {
+                            BackHandler(onBack = vm::closeProject)
+                            PagesScreen(state, vm, onScan = ::scan)
+                        }
+                        Screen.EDIT -> ReviewScreen(state, vm, onExport = ::export)
                     }
                 }
             }
@@ -136,7 +142,7 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
         }
-        val texts = vm.state.value.pages.map { it.text }
+        val texts = vm.state.value.open?.pages.orEmpty().map { it.text }
         val word = kind == ExportKind.WORD
         val mime = if (word) MIME_DOCX else MIME_PDF
         lifecycleScope.launch {

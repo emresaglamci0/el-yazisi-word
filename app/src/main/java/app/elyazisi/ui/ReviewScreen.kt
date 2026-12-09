@@ -25,25 +25,27 @@ import app.elyazisi.work.PageStatus
 
 enum class ExportKind { WORD, PDF, SHARE }
 
+// Temporary v1 layout for EDIT until Task 4: all texts of the open project plus export.
 @Composable
 fun ReviewScreen(state: UiState, vm: AppViewModel, onExport: (ExportKind) -> Unit) {
-    val back = { vm.show(Screen.PAGES) }
+    val back = { vm.show(Screen.PROJECT) }
     BackHandler(onBack = back)
-    val busy = state.progress != null
+    val open = state.open
+    val pages = open?.pages.orEmpty()
+    val busy = open != null && state.readingProjectId == open.id
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(back) { Text(stringResource(R.string.btn_back)) }
-            NewDocumentButton(enabled = !busy, onConfirm = vm::newDocument)
         }
-        state.progress?.let { (i, n) ->
+        state.progress?.takeIf { busy }?.let { (i, n) ->
             Text(stringResource(R.string.progress, i, n))
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        state.message?.let { Text(stringResource(it.res), color = MaterialTheme.colorScheme.error) }
+        state.message?.let { Text(stringResource(it.res, state.addedCount), color = MaterialTheme.colorScheme.error) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(state.pages, key = { _, p -> p.id }) { i, page ->
+            itemsIndexed(pages, key = { _, p -> p.id }) { i, page ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Thumbnail(page, vm::imageBytes)
+                    Thumbnail(page) { vm.imageBytes(open!!.id, it) }
                     Column(Modifier.weight(1f)) {
                         OutlinedTextField(
                             value = page.text,

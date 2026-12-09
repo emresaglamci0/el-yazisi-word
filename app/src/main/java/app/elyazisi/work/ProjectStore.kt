@@ -7,8 +7,13 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.UUID
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+/** v1 belge bicimi; yalniz migrateV1 okur. */
+@Serializable
+data class Work(val pages: List<Page> = emptyList())
 
 /** dir/projects/<id>/project.json + <pageId>.jpg. v1: dir/current/work.json. */
 class ProjectStore(private val dir: File) {
@@ -37,11 +42,18 @@ class ProjectStore(private val dir: File) {
         }
     }
 
+    /** True once load() moved an unreadable project.json aside. */
+    var recoveredFromCorrupt = false
+        private set
+
+    fun exists(id: String): Boolean = File(projectDir(id), "project.json").exists()
+
     private fun backup(f: File): Project? {
         var t = File(f.parentFile, "project.json.corrupt")
         var n = 1
         while (t.exists()) t = File(f.parentFile, "project.json.corrupt.${n++}")
         Files.move(f.toPath(), t.toPath())
+        recoveredFromCorrupt = true
         return null
     }
 
