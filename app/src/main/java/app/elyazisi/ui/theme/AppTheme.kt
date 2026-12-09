@@ -62,6 +62,7 @@ fun ElYaziTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
         surfaceVariant = surface, onSurfaceVariant = text.copy(alpha = 0.7f),
         surfaceContainerLowest = surface, surfaceContainerLow = level(0.04f), surfaceContainer = level(0.06f),
         surfaceContainerHigh = level(0.07f), surfaceContainerHighest = level(0.08f),
+        inverseSurface = text, inverseOnSurface = surface, inversePrimary = primary,
         outline = Color(p.border), outlineVariant = Color(p.border),
     )
     val view = LocalView.current

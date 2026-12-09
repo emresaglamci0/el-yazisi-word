@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -105,7 +106,8 @@ class MainActivity : ComponentActivity() {
             try {
                 val jpegs = withContext(Dispatchers.IO) { uris.map { scannedJpeg(contentResolver, it) } }
                 // The open project may have closed meanwhile; then the scan still becomes a project.
-                if (scanTarget == ScanTarget.ADD_TO_OPEN && vm.state.value.open != null) vm.addPages(jpegs) else { vm.newProjectFromScan(jpegs); askPending = needsNotifAsk() }
+                newScanPending = false
+                if (scanTarget == ScanTarget.ADD_TO_OPEN && vm.state.value.open != null) vm.addPages(jpegs) else { vm.newProjectFromScan(jpegs); newScanPending = true }
             } catch (e: Exception) {
                 toast(R.string.msg_page_read_failed)
             }
@@ -124,12 +126,25 @@ class MainActivity : ComponentActivity() {
     // Notification permission: asked once (API 33+), after the first new project actually opens.
     private val notifPrefs by lazy { getSharedPreferences("notif", MODE_PRIVATE) }
     private var askPending by mutableStateOf(false)
+    // True from a NEW_PROJECT scan until the VM reports its outcome; the ask comes only after PAGES_ADDED.
+    private var newScanPending by mutableStateOf(false)
     private var showAsk by mutableStateOf(false)
     private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private fun needsNotifAsk() = Build.VERSION.SDK_INT >= 33 && !notifPrefs.getBoolean("notif_asked", false) &&
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
-    private fun openFromIntent(i: Intent?) = i?.getStringExtra(EXTRA_PROJECT_ID)?.let { vm.openProject(it); i.removeExtra(EXTRA_PROJECT_ID) }
+    // Without a key (SETUP/FALLBACK) a notification tap must not jump into a project.
+    private fun openFromIntent(i: Intent?) = i?.getStringExtra(EXTRA_PROJECT_ID)?.let {
+        if (vm.state.value.screen != Screen.SETUP && vm.state.value.screen != Screen.FALLBACK) vm.openProject(it)
+        i.removeExtra(EXTRA_PROJECT_ID)
+    }
+
+    private var started = false
+    override fun onStart() {
+        super.onStart()
+        if (started) vm.refresh() // the first start was already covered by the ViewModel's init
+        started = true
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -153,11 +168,14 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) openFromIntent(intent)
         setContent {
             ElYaziTheme(themeChoice) {
-                Surface(Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                         val state by vm.state.collectAsState()
                         val snackbar = remember { SnackbarHostState() }
                         Screens(state, snackbar)
+                        LaunchedEffect(state.message) {
+                            if (newScanPending && state.message != null) { newScanPending = false; if (state.message == Msg.PAGES_ADDED) askPending = needsNotifAsk() }
+                        }
                         LaunchedEffect(askPending, state.open) {
                             if (askPending && state.open != null) { askPending = false; showAsk = true }
                         }

@@ -61,7 +61,7 @@ class ProjectStore(private val dir: File) {
         root.listFiles { f -> f.isDirectory }.orEmpty().mapNotNull { runCatching { load(it.name) }.getOrNull() }.sortedByDescending { it.lastModifiedAt }
 
     /** Atomik yazar. Resim dosyalarina dokunmaz. */
-    fun save(p: Project) {
+    fun save(p: Project) = synchronized(StoreLock) {
         val d = projectDir(p.id).also { it.mkdirs() }
         val tmpFile = File(d, "project.json.tmp")
         java.io.FileOutputStream(tmpFile).use { it.write(json.encodeToString(p).toByteArray()); it.fd.sync() }
@@ -97,12 +97,13 @@ class ProjectStore(private val dir: File) {
     }
 
     fun delete(projectId: String) {
-        projectDir(projectId).deleteRecursively()
+        synchronized(StoreLock) { projectDir(projectId).deleteRecursively() }
     }
 
     /** expiresAt <= now olanlari siler; silinen id'leri doner. */
-    fun purgeExpired(now: Long): List<String> =
+    fun purgeExpired(now: Long): List<String> = synchronized(StoreLock) {
         list().filter { it.isExpired(now) }.map { it.id }.onEach { delete(it) }
+    }
 
     /** v1 current/ -> yeni proje. Yarida kalmissa (migratedFromV1 proje var) yalniz current/ silinir. */
     fun migrateV1(now: Long): Project? {

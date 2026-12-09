@@ -31,9 +31,8 @@ class ExpiryWorker(private val ctx: Context, params: WorkerParameters) : Corouti
             ensureChannel()
             for (p in dueForNotice(store.list(), now)) {
                 nm.notify(p.id.hashCode(), notification(p))
-                // Re-load right before saving to shrink the window for clobbering an in-app edit.
-                // shortcut: a tiny race with the app's own save remains; the cost is at worst a lost edit or a repeat notice.
-                store.load(p.id)?.let { store.save(it.copy(notifiedAt = now)) }
+                // The app's own saves are not under this lock, but ProjectStore.save is; the load->save pair stays atomic against them.
+                synchronized(StoreLock) { store.load(p.id)?.let { store.save(it.copy(notifiedAt = now)) } }
             }
         }
         Result.success()

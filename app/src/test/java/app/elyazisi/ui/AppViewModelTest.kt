@@ -445,4 +445,46 @@ class AppViewModelTest {
         assertEquals(Msg.PAGES_ADDED, vm.state.value.message)
         assertEquals(2, vm.state.value.addedCount)
     }
+
+    @Test fun pendingPageEditedIsNotOverwrittenByRead() = runTest {
+        val p = seed(PageStatus.PENDING)
+        val reader = FakeReader { "okunan" }
+        val vm = vm(reader)
+        advanceUntilIdle()
+        vm.openProject(p.id); advanceUntilIdle()
+        vm.editText(p.pages[0].id, "elle yazdim"); advanceUntilIdle()
+        vm.readAll(); advanceUntilIdle()
+        assertTrue(reader.calls.isEmpty())
+        assertEquals("elle yazdim", saved(p.id).pages[0].text)
+    }
+
+    @Test fun refreshPurgesExpiredAndClosesOpenOne() = runTest {
+        val p = seed(PageStatus.DONE)
+        val vm = vm()
+        advanceUntilIdle()
+        vm.openProject(p.id); advanceUntilIdle()
+        clock = t0 + 60 * DAY_MS
+        vm.refresh(); advanceUntilIdle()
+        assertNull(store().load(p.id))
+        assertNull(vm.state.value.open)
+        assertTrue(vm.state.value.projects.isEmpty())
+        assertEquals(Screen.PROJECTS, vm.state.value.screen)
+        assertEquals(Msg.PROJECT_DELETED, vm.state.value.message)
+    }
+
+    @Test fun signOutDuringReadShowsNoKeyMessage() = runTest {
+        val p = seed(PageStatus.PENDING)
+        val gate = CompletableDeferred<Unit>()
+        val keys = FakeKeys()
+        val vm = vm(FakeReader { gate.await(); throw ReadError.InvalidKey }, keys)
+        advanceUntilIdle()
+        vm.openProject(p.id); advanceUntilIdle()
+        vm.readAll(); advanceUntilIdle()
+        vm.signOut()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.state.value.message)
+        assertNull(vm.state.value.readingProjectId)
+        assertEquals(Screen.SETUP, vm.state.value.screen)
+    }
 }

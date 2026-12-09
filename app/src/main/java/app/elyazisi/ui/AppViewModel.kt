@@ -148,9 +148,23 @@ class AppViewModel(
 
     /** Forgets the key; projects stay on the phone. A read in flight fails on the missing key and stops. */
     fun signOut() {
+        readJob?.cancel()
+        _state.update { it.copy(queued = emptyList(), readingProjectId = null, progress = null) }
         viewModelScope.launch {
             withContext(io) { keys.clear() }
             _state.update { it.copy(screen = Screen.SETUP, message = null) }
+        }
+    }
+
+    /** Called when the app returns to the foreground: drops projects that expired while the process lived on. */
+    fun refresh() {
+        viewModelScope.launch {
+            loadJob.join()
+            if (!loaded) return@launch
+            val gone = saveLock.withLock { withContext(io) { store.purgeExpired(now()) } }
+            val wasOpen = _state.value.open?.id in gone
+            gone.forEach { forget(it) }
+            if (wasOpen) _state.update { it.copy(message = Msg.PROJECT_DELETED) }
         }
     }
 
@@ -224,15 +238,15 @@ class AppViewModel(
     fun deletePage(pageId: String) {
         val pid = _state.value.open?.id ?: return
         val page = find(pid)?.pages?.find { it.id == pageId } ?: return
-        changeOpen { p -> p.copy(pages = p.pages - page) }
-        viewModelScope.launch(io) { store.deleteImage(pid, page) }
+        // The image goes only after project.json no longer lists it.
+        change(pid, after = { store.deleteImage(pid, page) }) { p -> p.copy(pages = p.pages - page) }
     }
 
-    /** A failed page the user typed in counts as read. */
+    /** A pending or failed page the user typed in counts as read, so a later read never overwrites it. */
     fun editText(pageId: String, text: String) = changeOpen { p ->
         p.copy(pages = p.pages.map {
             if (it.id != pageId) it
-            else it.copy(text = text, status = if (it.status == PageStatus.FAILED && text.isNotBlank()) PageStatus.DONE else it.status)
+            else it.copy(text = text, status = if (it.status != PageStatus.DONE && text.isNotBlank()) PageStatus.DONE else it.status)
         })
     }
 
@@ -318,11 +332,11 @@ class AppViewModel(
     private fun changeOpen(f: (Project) -> Project?) { _state.value.open?.id?.let { change(it, f = f) } }
 
     /** Applies [f] (null = no change) in memory, touching unless told not to, then persists. */
-    private fun change(id: String, touch: Boolean = true, f: (Project) -> Project?) {
+    private fun change(id: String, touch: Boolean = true, after: (() -> Unit)? = null, f: (Project) -> Project?) {
         val p = find(id) ?: return
         val n = f(p) ?: return
         put(if (touch) n.touched(now()) else n)
-        persist(id)
+        persist(id, after)
     }
 
     private fun put(p: Project) = _state.update { s ->
@@ -333,7 +347,7 @@ class AppViewModel(
     }
 
     /** Saves the latest in-memory copy; the lock makes the last write win. A project gone from disk is dropped, not recreated. */
-    private fun persist(id: String) {
+    private fun persist(id: String, after: (() -> Unit)? = null) {
         viewModelScope.launch {
             try {
                 val gone = saveLock.withLock {
@@ -341,6 +355,7 @@ class AppViewModel(
                         val p = find(id) ?: return@withContext false
                         if (!store.exists(id)) return@withContext true
                         store.save(p)
+                        after?.invoke()
                         false
                     }
                 }
