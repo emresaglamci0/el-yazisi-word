@@ -16,9 +16,10 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModelProvider
@@ -44,6 +45,9 @@ import app.elyazisi.ui.ReviewScreen
 import app.elyazisi.ui.Screen
 import app.elyazisi.ui.SetupScreen
 import app.elyazisi.ui.scannedJpeg
+import app.elyazisi.ui.theme.ElYaziTheme
+import app.elyazisi.ui.theme.ThemeChoice
+import app.elyazisi.ui.theme.ThemePrefs
 import app.elyazisi.work.ProjectStore
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG
@@ -87,6 +91,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val themePrefs by lazy { ThemePrefs(this) }
+    // Settings screen calls setTheme(); the state drives recomposition and the choice is persisted.
+    private var themeChoice by mutableStateOf(ThemeChoice.LIGHT)
+    fun setTheme(t: ThemeChoice) { themeChoice = t; themePrefs.set(t) }
+
     private var pendingExport: ExportKind? = null
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val kind = pendingExport.also { pendingExport = null } ?: return@registerForActivityResult
@@ -95,8 +104,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        themeChoice = themePrefs.get()
         setContent {
-            MaterialTheme {
+            ElYaziTheme(themeChoice) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val state by vm.state.collectAsState()
                     when (state.screen) {
