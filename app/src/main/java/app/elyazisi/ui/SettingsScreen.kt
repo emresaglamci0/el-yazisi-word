@@ -54,7 +54,7 @@ fun SettingsScreen(vm: AppViewModel, snackbar: SnackbarHostState, current: Theme
             Text(stringResource(R.string.cikis_yap), color = MaterialTheme.colorScheme.error)
         }
     }
-    if (confirmSignOut) ConfirmDialog(R.string.cikis_onay, R.string.cikis_yap, vm::signOut) { confirmSignOut = false }
+    if (confirmSignOut) ConfirmDialog(R.string.cikis_onay, R.string.cikis_yap, vm::signOut, { confirmSignOut = false })
 }
 
 /** A tiny screen in the theme's own colors: a card with a highlighted line and its main button. */

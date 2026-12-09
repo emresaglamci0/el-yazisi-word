@@ -31,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModelProvider
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -56,11 +60,14 @@ import app.elyazisi.ui.Screen
 import app.elyazisi.ui.SettingsScreen
 import app.elyazisi.ui.SetupScreen
 import app.elyazisi.ui.UiState
+import app.elyazisi.ui.ConfirmDialog
 import app.elyazisi.ui.res
 import app.elyazisi.ui.scannedJpeg
 import app.elyazisi.ui.theme.ElYaziTheme
 import app.elyazisi.ui.theme.ThemeChoice
 import app.elyazisi.ui.theme.ThemePrefs
+import app.elyazisi.work.EXTRA_PROJECT_ID
+import app.elyazisi.work.ExpiryWorker
 import app.elyazisi.work.ProjectStore
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG
@@ -98,7 +105,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val jpegs = withContext(Dispatchers.IO) { uris.map { scannedJpeg(contentResolver, it) } }
                 // The open project may have closed meanwhile; then the scan still becomes a project.
-                if (scanTarget == ScanTarget.ADD_TO_OPEN && vm.state.value.open != null) vm.addPages(jpegs) else vm.newProjectFromScan(jpegs)
+                if (scanTarget == ScanTarget.ADD_TO_OPEN && vm.state.value.open != null) vm.addPages(jpegs) else { vm.newProjectFromScan(jpegs); askPending = needsNotifAsk() }
             } catch (e: Exception) {
                 toast(R.string.msg_page_read_failed)
             }
@@ -114,6 +121,21 @@ class MainActivity : ComponentActivity() {
     private var themeChoice by mutableStateOf(ThemeChoice.LIGHT)
     fun setTheme(t: ThemeChoice) { themeChoice = t; themePrefs.set(t) }
 
+    // Notification permission: asked once (API 33+), after the first new project actually opens.
+    private val notifPrefs by lazy { getSharedPreferences("notif", MODE_PRIVATE) }
+    private var askPending by mutableStateOf(false)
+    private var showAsk by mutableStateOf(false)
+    private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private fun needsNotifAsk() = Build.VERSION.SDK_INT >= 33 && !notifPrefs.getBoolean("notif_asked", false) &&
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    private fun openFromIntent(i: Intent?) = i?.getStringExtra(EXTRA_PROJECT_ID)?.let { vm.openProject(it); i.removeExtra(EXTRA_PROJECT_ID) }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFromIntent(intent)
+    }
+
     private var pendingExport: ExportKind? = null
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val kind = pendingExport.also { pendingExport = null } ?: return@registerForActivityResult
@@ -125,6 +147,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         themeChoice = themePrefs.get()
         savedInstanceState?.getString(SCAN_TARGET)?.let { scanTarget = ScanTarget.valueOf(it) }
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "expiry", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<ExpiryWorker>(1, TimeUnit.DAYS).build(),
+        )
+        if (savedInstanceState == null) openFromIntent(intent)
         setContent {
             ElYaziTheme(themeChoice) {
                 Surface(Modifier.fillMaxSize()) {
@@ -132,6 +158,13 @@ class MainActivity : ComponentActivity() {
                         val state by vm.state.collectAsState()
                         val snackbar = remember { SnackbarHostState() }
                         Screens(state, snackbar)
+                        LaunchedEffect(askPending, state.open) {
+                            if (askPending && state.open != null) { askPending = false; showAsk = true }
+                        }
+                        if (showAsk) {
+                            val done = { showAsk = false; notifPrefs.edit().putBoolean("notif_asked", true).apply() }
+                            ConfirmDialog(R.string.izin_aciklama, R.string.izin_evet, onConfirm = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }, onDismiss = done, dismiss = R.string.izin_hayir)
+                        }
                         if (state.screen != Screen.SETUP && state.screen != Screen.FALLBACK) Messages(state, snackbar)
                     }
                 }

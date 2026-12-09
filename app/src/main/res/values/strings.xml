@@ -70,4 +70,11 @@
     <string name="cikis_onay">Anahtar telefondan silinecek, tekrar giriş yapman gerekecek.</string>
     <string name="status_pending">Okunmayı bekliyor</string>
     <string name="menu">Diğer seçenekler</string>
+
+    <string name="kanal_adi">Silinme uyarıları</string>
+    <string name="bildirim_baslik">‘%1$s’ yarın silinecek</string>
+    <string name="bildirim_metin">Saklamak için dokun.</string>
+    <string name="izin_aciklama">Projen silinmeden önce haber verelim mi?</string>
+    <string name="izin_evet">Evet</string>
+    <string name="izin_hayir">Hayır</string>
 </resources>

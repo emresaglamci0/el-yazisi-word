@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.play.services.auth)
     implementation(libs.coroutines.play.services)
     implementation(libs.mlkit.document.scanner)
+    implementation(libs.work.runtime.ktx)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

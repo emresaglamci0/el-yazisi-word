@@ -104,12 +104,12 @@ fun BlankSheet(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ConfirmDialog(@StringRes text: Int, @StringRes confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun ConfirmDialog(@StringRes text: Int, @StringRes confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit, @StringRes dismiss: Int = R.string.iptal) {
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(stringResource(text)) },
         confirmButton = { TextButton({ onDismiss(); onConfirm() }) { Text(stringResource(confirm)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.iptal)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(dismiss)) } },
     )
 }
 
