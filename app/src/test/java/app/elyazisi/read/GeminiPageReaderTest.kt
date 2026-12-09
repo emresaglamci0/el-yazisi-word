@@ -23,12 +23,12 @@ class GeminiPageReaderTest {
         val http = FakeHttp().on("POST", url, body = """{"candidates":[{"content":{"parts":[{"text":"x"}]}}]}""")
         reader(http).read(jpeg)
         val c = http.calls.single()
-        assertEquals("$url$GEMINI_MODEL:generateContent", c.url)
+        assertEquals("${url}gemini-3.5-flash-lite:generateContent", c.url)
         assertEquals("KEY", c.headers["x-goog-api-key"])
         assertTrue(c.body!!.contains(Base64.getEncoder().encodeToString(jpeg)))
         assertTrue(c.body!!.contains("image/jpeg"))
         assertTrue(c.body!!.contains("\"temperature\":0"))
-        assertTrue(c.body!!.contains("\"thinkingConfig\":{\"thinkingBudget\":0}"))
+        assertFalse(c.body!!.contains("thinkingBudget")) // Gemini 2.5-only field; 3.x models reject it
         val prompt = kotlinx.serialization.json.Json.parseToJsonElement(c.body!!).toString()
         assertTrue(prompt.contains(PROMPT))
     }

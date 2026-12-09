@@ -14,8 +14,8 @@ import kotlinx.serialization.json.put
 import java.io.IOException
 import java.util.Base64
 
-// Stable Flash model with the highest free-tier daily limit known at plan time; re-check in AI Studio's rate-limit page.
-const val GEMINI_MODEL = "gemini-2.5-flash"
+// gemini-2.5-flash was shut down 2026-12-01 and routes here; 3.5 Flash-Lite is free-tier and defaults to minimal thinking.
+const val GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 const val PROMPT = "Bu görüntüdeki el yazısını olduğu gibi yazıya dök. Düzeltme, özet veya yorum ekleme. " +
     "Satır ve paragraf yapısını koru. Türkçe karakterleri (ç, ğ, ı, İ, ö, ş, ü) doğru kullan. " +
@@ -31,9 +31,12 @@ class GeminiPageReader(
     private suspend fun post(key: String, parts: List<JsonObject>): HttpResponse {
         val body = buildJsonObject {
             put("contents", buildJsonArray { add(buildJsonObject { put("parts", buildJsonArray { parts.forEach { add(it) } }) }) })
-            put("generationConfig", buildJsonObject { put("temperature", 0); put("thinkingConfig", buildJsonObject { put("thinkingBudget", 0) }) })
+            put("generationConfig", buildJsonObject { put("temperature", 0) })
         }
-        return http.send("POST", url, mapOf("x-goog-api-key" to key, "Content-Type" to "application/json"), body.toString())
+        val r = http.send("POST", url, mapOf("x-goog-api-key" to key, "Content-Type" to "application/json"), body.toString())
+        // Shows up in logcat as System.err; never includes the key.
+        if (r.code != 200) System.err.println("Gemini HTTP ${r.code}: ${r.body.take(300)}")
+        return r
     }
 
     override suspend fun read(jpeg: ByteArray): String {
