@@ -16,7 +16,21 @@ object DocxWriter {
         "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
         "<Override PartName=\"/word/document.xml\" " +
         "ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+        "<Override PartName=\"/word/styles.xml\" " +
+        "ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>" +
         "</Types>"
+
+    private val docRels = DECL +
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+        "<Relationship Id=\"rId1\" Type=\"$R/styles\" Target=\"styles.xml\"/>" +
+        "</Relationships>"
+
+    // Default for the whole document (incl. empty lines and text typed later in Word): Times New Roman 14 pt.
+    private val styles = DECL +
+        "<w:styles xmlns:w=\"$W\"><w:docDefaults><w:rPrDefault><w:rPr>" +
+        "<w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\" w:cs=\"Times New Roman\" w:eastAsia=\"Times New Roman\"/>" +
+        "<w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/>" +
+        "</w:rPr></w:rPrDefault></w:docDefaults></w:styles>"
 
     private val rels = DECL +
         "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
@@ -45,7 +59,8 @@ object DocxWriter {
             "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/></w:sectPr></w:body></w:document>"
 
         val zip = ZipOutputStream(out)
-        for ((name, text) in listOf("[Content_Types].xml" to contentTypes, "_rels/.rels" to rels, "word/document.xml" to doc)) {
+        for ((name, text) in listOf("[Content_Types].xml" to contentTypes, "_rels/.rels" to rels, "word/document.xml" to doc,
+            "word/_rels/document.xml.rels" to docRels, "word/styles.xml" to styles)) {
             zip.putNextEntry(ZipEntry(name))
             zip.write(text.toByteArray(Charsets.UTF_8))
             zip.closeEntry()

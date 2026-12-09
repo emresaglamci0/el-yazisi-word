@@ -26,6 +26,18 @@ class DocxWriterTest {
         assertTrue(m.keys.containsAll(listOf("[Content_Types].xml", "_rels/.rels", "word/document.xml")))
     }
 
+    @Test fun defaultFontIsTimesNewRoman14() {
+        val m = parts(listOf("a"))
+        val styles = m.getValue("word/styles.xml")
+        assertTrue(styles.contains("w:docDefaults"))
+        assertTrue(styles.contains("w:ascii=\"Times New Roman\""))
+        assertTrue(styles.contains("<w:sz w:val=\"28\"/>")) // half-points: 28 = 14 pt
+        assertTrue(m.getValue("word/_rels/document.xml.rels").contains("Target=\"styles.xml\""))
+        assertTrue(m.getValue("[Content_Types].xml").contains("/word/styles.xml"))
+        javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(ByteArrayInputStream(styles.toByteArray(Charsets.UTF_8)))
+    }
+
     @Test fun oneParagraphPerLineAndPageBreakBetweenPages() {
         val doc = parts(listOf("a\nb", "c")).getValue("word/document.xml")
         assertEquals(3, Regex("<w:t xml:space=\"preserve\">").findAll(doc).count())

@@ -13,7 +13,8 @@ object PdfWriter {
 
     /** Writes each paper page on its own PDF page(s); returns the PDF page count. Does not close [out]. */
     fun write(pages: List<String>, out: OutputStream): Int {
-        val paint = TextPaint().apply { textSize = 12f; isAntiAlias = true }
+        // PDF units are points: 14 pt like the Word default. Android ships no Times New Roman; SERIF is the closest built-in.
+        val paint = TextPaint().apply { textSize = 14f; typeface = android.graphics.Typeface.SERIF; isAntiAlias = true }
         val textW = W - 2 * MARGIN
         val textH = H - 2 * MARGIN
         val doc = PdfDocument()
