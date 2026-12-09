@@ -113,7 +113,9 @@ class AppViewModel(
         _state.update { it.copy(settingUp = true, message = null) }
         viewModelScope.launch {
             try {
-                val ok = try { withContext(io) { ping(key) } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                val ok = try { withContext(io) { ping(key) } } catch (e: CancellationException) { throw e }
+                    catch (e: IOException) { _state.update { it.copy(message = Msg.NO_INTERNET) }; return@launch }
+                    catch (e: Exception) { false }
                 if (ok) {
                     withContext(io) { keys.save(key) }
                     _state.update { it.copy(screen = Screen.PAGES) }

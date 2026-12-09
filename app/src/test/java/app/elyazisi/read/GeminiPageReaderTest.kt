@@ -71,6 +71,9 @@ class GeminiPageReaderTest {
     @Test fun pingTrueOn200FalseOtherwise() = runTest {
         assertTrue(reader(FakeHttp().on("POST", url, 200)).ping("K"))
         assertFalse(reader(FakeHttp().on("POST", url, 403)).ping("K"))
-        assertFalse(reader(FakeHttp().fail("POST", url)).ping("K"))
+    }
+
+    @Test(expected = java.io.IOException::class) fun pingPropagatesNetworkFailure() = runTest {
+        reader(FakeHttp().fail("POST", url)).ping("K")
     }
 }

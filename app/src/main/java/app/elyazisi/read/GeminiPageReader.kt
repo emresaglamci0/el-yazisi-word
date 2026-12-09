@@ -67,9 +67,7 @@ class GeminiPageReader(
         }
     }
 
-    suspend fun ping(key: String): Boolean = try {
+    /** Throws IOException when offline, so callers can say "no internet" instead of "bad key". */
+    suspend fun ping(key: String): Boolean =
         post(key, listOf(buildJsonObject { put("text", "ping") })).code.let { it == 200 || it == 429 } // 429: key valid, daily quota used
-    } catch (e: IOException) {
-        false
-    }
 }

@@ -204,6 +204,16 @@ class AppViewModelTest {
         assertEquals(Screen.SETUP, vm.state.value.screen)
     }
 
+    @Test fun manualKeyWithoutInternetSaysNoInternet() = runTest {
+        val keys = FakeKeys(null)
+        val vm = vm(FakeReader { "" }, keys, ping = { throw java.io.IOException("offline") })
+        advanceUntilIdle()
+        vm.submitManualKey("AIzaX")
+        advanceUntilIdle()
+        assertNull(keys.key)
+        assertEquals(Msg.NO_INTERNET, vm.state.value.message)
+    }
+
     @Test fun authCancelledVsFailedHighlightsFallbackOnlyForFailure() = runTest {
         val vm = vm(FakeReader { "" }, FakeKeys(null))
         advanceUntilIdle()
