@@ -11,16 +11,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-enum class PageStatus { PENDING, DONE, FAILED }
-
-@Serializable
-data class Page(
-    val id: String,
-    val imageFile: String,
-    val text: String = "",
-    val status: PageStatus = PageStatus.PENDING,
-)
-
 @Serializable
 data class Work(val pages: List<Page> = emptyList())
 
