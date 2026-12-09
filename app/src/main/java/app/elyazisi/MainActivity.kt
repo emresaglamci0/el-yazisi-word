@@ -15,13 +15,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -41,10 +52,15 @@ import app.elyazisi.read.ReadError
 import app.elyazisi.ui.AppViewModel
 import app.elyazisi.ui.ExportKind
 import app.elyazisi.ui.FallbackScreen
-import app.elyazisi.ui.PagesScreen
-import app.elyazisi.ui.ReviewScreen
+import app.elyazisi.ui.EditScreen
+import app.elyazisi.ui.Msg
+import app.elyazisi.ui.ProjectScreen
+import app.elyazisi.ui.ProjectsScreen
 import app.elyazisi.ui.Screen
+import app.elyazisi.ui.SettingsScreen
 import app.elyazisi.ui.SetupScreen
+import app.elyazisi.ui.UiState
+import app.elyazisi.ui.res
 import app.elyazisi.ui.scannedJpeg
 import app.elyazisi.ui.theme.ElYaziTheme
 import app.elyazisi.ui.theme.ThemeChoice
@@ -85,12 +101,16 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val jpegs = withContext(Dispatchers.IO) { uris.map { scannedJpeg(contentResolver, it) } }
-                if (vm.state.value.open != null) vm.addPages(jpegs) else vm.newProjectFromScan(jpegs)
+                if (scanTarget == ScanTarget.ADD_TO_OPEN) vm.addPages(jpegs) else vm.newProjectFromScan(jpegs)
             } catch (e: Exception) {
                 toast(R.string.msg_page_read_failed)
             }
         }
     }
+
+    private enum class ScanTarget { NEW_PROJECT, ADD_TO_OPEN }
+    // Set before launching the scanner; saved so a rotation while scanning keeps it.
+    private var scanTarget = ScanTarget.NEW_PROJECT
 
     private val themePrefs by lazy { ThemePrefs(this) }
     // Settings screen calls setTheme(); the state drives recomposition and the choice is persisted.
@@ -107,27 +127,63 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         themeChoice = themePrefs.get()
+        savedInstanceState?.getString(SCAN_TARGET)?.let { scanTarget = ScanTarget.valueOf(it) }
         setContent {
             ElYaziTheme(themeChoice) {
-                Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    val state by vm.state.collectAsState()
-                    when (state.screen) {
-                        Screen.SETUP -> SetupScreen(state, onGoogle = { vm.setup(auth::accessToken) }, onFallback = { vm.show(Screen.FALLBACK) })
-                        Screen.FALLBACK -> {
-                            BackHandler { vm.show(Screen.SETUP) }
-                            FallbackScreen(state, vm::submitManualKey, ::openStudio, ::clipboardText) { vm.show(Screen.SETUP) }
-                        }
-                        // Temporary wiring; Task 4 brings the real screens.
-                        Screen.PROJECTS, Screen.SETTINGS -> PagesScreen(state, vm, onScan = ::scan)
-                        Screen.PROJECT -> {
-                            BackHandler(onBack = vm::closeProject)
-                            PagesScreen(state, vm, onScan = ::scan)
-                        }
-                        Screen.EDIT -> ReviewScreen(state, vm, onExport = ::export)
+                Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        val state by vm.state.collectAsState()
+                        Screens(state)
+                        if (state.screen != Screen.SETUP && state.screen != Screen.FALLBACK) Messages(state, Modifier.align(Alignment.BottomCenter))
                     }
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(SCAN_TARGET, scanTarget.name)
+    }
+
+    @Composable
+    private fun Screens(state: UiState) {
+        when (state.screen) {
+            Screen.SETUP -> SetupScreen(state, onGoogle = { vm.setup(auth::accessToken) }, onFallback = { vm.show(Screen.FALLBACK) })
+            Screen.FALLBACK -> {
+                BackHandler { vm.show(Screen.SETUP) }
+                FallbackScreen(state, vm::submitManualKey, ::openStudio, ::clipboardText) { vm.show(Screen.SETUP) }
+            }
+            Screen.PROJECTS -> ProjectsScreen(state, vm, onScan = { scan(ScanTarget.NEW_PROJECT) })
+            Screen.PROJECT -> {
+                BackHandler(onBack = vm::closeProject)
+                ProjectScreen(state, vm, onAddPages = { scan(ScanTarget.ADD_TO_OPEN) }, onExport = ::export)
+            }
+            Screen.EDIT -> {
+                BackHandler { vm.show(Screen.PROJECT) }
+                EditScreen(state, vm)
+            }
+            Screen.SETTINGS -> {
+                BackHandler { vm.show(Screen.PROJECTS) }
+                SettingsScreen(vm, themeChoice, ::setTheme)
+            }
+        }
+    }
+
+    /** VM messages as a snackbar above the main button; each is cleared once shown. */
+    @Composable
+    private fun Messages(state: UiState, modifier: Modifier) {
+        val host = remember { SnackbarHostState() }
+        val msg = state.message
+        val text = msg?.let { stringResource(it.res, state.addedCount) }
+        LaunchedEffect(msg, text) {
+            if (msg == null || text == null) return@LaunchedEffect
+            // Errors stay until dismissed; "N sayfa eklendi" is a short confirmation.
+            val info = msg == Msg.PAGES_ADDED
+            host.showSnackbar(text, withDismissAction = !info, duration = if (info) SnackbarDuration.Short else SnackbarDuration.Indefinite)
+            vm.dismissMessage()
+        }
+        SnackbarHost(host, modifier.padding(bottom = 72.dp))
     }
 
     private fun openStudio() = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
@@ -135,7 +191,8 @@ class MainActivity : ComponentActivity() {
     private fun clipboardText(): String? =
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
 
-    private fun scan() {
+    private fun scan(target: ScanTarget) {
+        scanTarget = target
         val options = GmsDocumentScannerOptions.Builder()
             .setGalleryImportAllowed(true)
             .setResultFormats(RESULT_FORMAT_JPEG)
@@ -173,3 +230,5 @@ class MainActivity : ComponentActivity() {
 
     private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
 }
+
+private const val SCAN_TARGET = "scanTarget"

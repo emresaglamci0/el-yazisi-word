@@ -5,14 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
 import app.elyazisi.work.Page
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -42,12 +41,17 @@ private fun decodeSampled(bytes: ByteArray, edge: Int): Bitmap? {
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
+/** The page image decoded for [edge] px, cropped to fill; a lined blank sheet while loading or if unreadable. */
 @Composable
-fun Thumbnail(page: Page, load: (Page) -> ByteArray) {
-    val image by produceState<ImageBitmap?>(null, page.id) {
-        value = withContext(Dispatchers.IO) {
-            try { decodeSampled(load(page), 200)?.asImageBitmap() } catch (e: IOException) { null }
+fun PageImage(page: Page?, load: (Page) -> ByteArray, modifier: Modifier = Modifier, edge: Int = 400, scale: ContentScale = ContentScale.Crop) {
+    val image by produceState<ImageBitmap?>(null, page?.id, edge) {
+        value = page?.let {
+            withContext(Dispatchers.IO) {
+                try { decodeSampled(load(it), edge)?.asImageBitmap() } catch (e: IOException) { null }
+            }
         }
     }
-    image?.let { Image(it, contentDescription = null, modifier = Modifier.size(96.dp)) }
+    val img = image
+    if (img != null) Image(img, contentDescription = null, modifier = modifier, contentScale = scale)
+    else BlankSheet(modifier)
 }

@@ -146,6 +146,14 @@ class AppViewModel(
         }
     }
 
+    /** Forgets the key; projects stay on the phone. A read in flight fails on the missing key and stops. */
+    fun signOut() {
+        viewModelScope.launch {
+            withContext(io) { keys.clear() }
+            _state.update { it.copy(screen = Screen.SETUP, message = null) }
+        }
+    }
+
     fun openProject(id: String) {
         viewModelScope.launch {
             loadJob.join()

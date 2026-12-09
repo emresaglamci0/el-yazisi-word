@@ -406,4 +406,15 @@ class AppViewModelTest {
         assertEquals(listOf(p.id), File(tmp.root, "projects").list()!!.toList())
         assertNull(vm.state.value.open)
     }
+
+    @Test fun signOutClearsKeyKeepsProjects() = runTest {
+        val p = seed(PageStatus.DONE)
+        val keys = FakeKeys()
+        val vm = vm(keys = keys)
+        advanceUntilIdle()
+        vm.signOut(); advanceUntilIdle()
+        assertNull(keys.key)
+        assertEquals(Screen.SETUP, vm.state.value.screen)
+        assertEquals(listOf(p.id), vm.state.value.projects.map { it.id })
+    }
 }

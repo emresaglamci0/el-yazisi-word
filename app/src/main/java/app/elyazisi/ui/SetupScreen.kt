@@ -2,15 +2,18 @@ package app.elyazisi.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,32 +25,35 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.elyazisi.R
 
 @Composable
 fun SetupScreen(state: UiState, onGoogle: () -> Unit, onFallback: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.intro), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.privacy), style = MaterialTheme.typography.bodyMedium)
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Spacer(Modifier.weight(1f))
+        Text(stringResource(R.string.uygulama_adi), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.tanitim), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.gizlilik), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.message?.let { Text(stringResource(it.res), color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.weight(1f))
         if (state.settingUp) {
-            CircularProgressIndicator()
-            Text(stringResource(R.string.preparing))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.preparing))
+            }
         } else {
-            val google: @Composable () -> Unit = { Text(stringResource(R.string.btn_google)) }
-            val fallback: @Composable () -> Unit = { Text(stringResource(R.string.btn_fallback)) }
+            val google = stringResource(R.string.google_giris)
+            val fallback = stringResource(R.string.baska_yol)
             // TERMS_REQUIRED / FAILED: the fallback becomes the primary button.
+            val center = Modifier.align(Alignment.CenterHorizontally)
             if (state.highlightFallback) {
-                Button(onFallback, Modifier.fillMaxWidth()) { fallback() }
-                OutlinedButton(onGoogle, Modifier.fillMaxWidth()) { google() }
+                PrimaryButton(fallback, onFallback)
+                TextButton(onGoogle, center) { Text(google) }
             } else {
-                Button(onGoogle, Modifier.fillMaxWidth()) { google() }
-                OutlinedButton(onFallback, Modifier.fillMaxWidth()) { fallback() }
+                PrimaryButton(google, onGoogle)
+                TextButton(onFallback, center) { Text(fallback) }
             }
         }
     }
@@ -73,12 +79,14 @@ fun FallbackScreen(state: UiState, onSubmit: (String) -> Unit, onOpenStudio: () 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.fallback_steps))
-        Button(onOpenStudio, Modifier.fillMaxWidth()) { Text(stringResource(R.string.btn_open_studio)) }
+        PrimaryButton(stringResource(R.string.btn_open_studio), onOpenStudio)
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.hint_key)) }, singleLine = true)
         state.message?.let { Text(stringResource(it.res), color = MaterialTheme.colorScheme.error) }
         if (state.settingUp) CircularProgressIndicator()
-        else Button({ onSubmit(text.trim()) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank()) { Text(stringResource(R.string.btn_save_key)) }
-        OutlinedButton(onBack) { Text(stringResource(R.string.btn_back)) }
+        else OutlinedButton({ onSubmit(text.trim()) }, Modifier.fillMaxWidth().height(48.dp), enabled = text.isNotBlank(), shape = cardShape()) {
+            Text(stringResource(R.string.btn_save_key))
+        }
+        TextButton(onBack) { Text(stringResource(R.string.btn_back)) }
     }
 }
 
@@ -95,6 +103,6 @@ val Msg.res: Int
         Msg.SAVE_FAILED -> R.string.msg_save_failed
         Msg.RECOVERED -> R.string.msg_recovered
         Msg.PROJECT_DELETED -> R.string.msg_project_deleted
-        Msg.PAGES_ADDED -> R.string.msg_pages_added
-        Msg.EXTEND_MAXED -> R.string.msg_extend_maxed
+        Msg.PAGES_ADDED -> R.string.n_sayfa_eklendi
+        Msg.EXTEND_MAXED -> R.string.en_fazla_30
     }

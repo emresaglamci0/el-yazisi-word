@@ -2,10 +2,10 @@
 <resources>
     <string name="app_name">El Yazısı</string>
 
-    <string name="intro">El yazını Word\'e çevirir. Ücretsiz. Bir kez Google ile giriş yapman gerekiyor.</string>
-    <string name="privacy">Sayfaların okunmak için Google Gemini\'ye gönderilir. Ücretsiz kullanımda Google bu verileri ürünlerini geliştirmek için kullanabilir.</string>
+    <string name="tanitim">El yazını Word\'e çevirir. Ücretsiz. Bir kez Google ile giriş yapman gerekiyor.</string>
+    <string name="gizlilik">Sayfaların okunmak için Google Gemini\'ye gönderilir. Ücretsiz kullanımda Google bu verileri ürünlerini geliştirmek için kullanabilir.</string>
     <string name="preparing">Hazırlanıyor… (yaklaşık 20 sn)</string>
-    <string name="progress">%1$d/%2$d okunuyor…</string>
+    <string name="okunuyor">%1$d/%2$d okunuyor…</string>
 
     <string name="msg_no_internet">İnternet bağlantısı yok. Sayfaların kaydedildi, bağlanınca tekrar dene.</string>
     <string name="msg_quota">Bugünkü ücretsiz hakkın doldu. Yarın sıfırlanır. Okunan sayfalar kaydedildi.</string>
@@ -15,8 +15,7 @@
     <string name="msg_key_invalid">Anahtar artık çalışmıyor. Lütfen yeniden giriş yap.</string>
     <string name="msg_recovered">Bir proje okunamadı, yedeği saklandı.</string>
     <string name="msg_project_deleted">Bu proje silinmiş.</string>
-    <string name="msg_pages_added">%1$d sayfa eklendi</string>
-    <string name="msg_extend_maxed">En fazla 30 gün</string>
+    <string name="n_sayfa_eklendi">%1$d sayfa eklendi</string>
     <string name="msg_load_failed">Kayıtlı çalışma açılamadı. Uygulamayı kapatıp yeniden aç.</string>
     <string name="msg_save_failed">Kaydedilemedi. Telefonda yer olduğundan emin ol.</string>
     <string name="msg_saved">İndirilenler klasörüne kaydedildi</string>
@@ -29,24 +28,46 @@
     <string name="btn_open_studio">AI Studio\'yu aç</string>
     <string name="hint_key">Anahtarı buraya yapıştır</string>
     <string name="btn_save_key">Kaydet</string>
-    <string name="empty_pages">Henüz sayfa yok. \"Sayfa tara\"ya bas.</string>
+    <string name="ilk_sayfa_tara">İlk sayfanı tara, Word\'e çevirelim.</string>
     <string name="page_number">Sayfa %1$d</string>
     <string name="status_failed">Okunamadı</string>
     <string name="status_done">Okundu</string>
 
-    <string name="btn_google">Google ile giriş yap</string>
-    <string name="btn_fallback">Başka yolla dene</string>
-    <string name="btn_scan">Sayfa tara</string>
-    <string name="btn_read">Oku</string>
-    <string name="btn_retry">Tekrar oku</string>
-    <string name="btn_save_word">Word olarak kaydet</string>
-    <string name="btn_save_pdf">PDF olarak kaydet</string>
-    <string name="btn_share">Paylaş</string>
+    <string name="google_giris">Google ile giriş yap</string>
+    <string name="baska_yol">Başka yolla dene</string>
+    <string name="sayfa_tara">＋ Sayfa tara</string>
+    <string name="oku">Oku</string>
+    <string name="tekrar_oku">Tekrar oku</string>
+    <string name="word">Word</string>
+    <string name="pdf">PDF</string>
+    <string name="paylas">Paylaş</string>
     <string name="btn_up">Yukarı</string>
     <string name="btn_down">Aşağı</string>
-    <string name="btn_delete">Sil</string>
+    <string name="sil">Sil</string>
     <string name="btn_back">Geri</string>
-    <string name="btn_yes">Evet</string>
-    <string name="btn_cancel">Vazgeç</string>
-    <string name="btn_ok">Tamam</string>
+    <string name="iptal">İptal</string>
+    <string name="tamam">Tamam</string>
+    <string name="uygulama_adi">El Yazısı</string>
+    <string name="projelerim">Projelerim</string>
+    <string name="sayfa_ekle">＋ Sayfa ekle</string>
+    <string name="n_sayfa">%1$d sayfa</string>
+    <string name="gun_kaldi">%1$d gün</string>
+    <string name="yarin_silinecek">Yarın silinecek</string>
+    <string name="saklamaya_devam">Saklamaya devam et</string>
+    <string name="en_fazla_30">En fazla 30 gün saklanabilir</string>
+    <string name="kalan_sure">%1$d gün sonra silinecek</string>
+    <string name="projeyi_sil">Projeyi sil</string>
+    <string name="proje_sil_onay">Bu proje ve sayfaları silinecek. İndirdiğin Word/PDF dosyaları kalır.</string>
+    <string name="sayfa_sil_onay">Bu sayfa silinsin mi?</string>
+    <string name="yeniden_adlandir">Yeniden adlandır</string>
+    <string name="sirada">Sırada, birazdan okunacak</string>
+    <string name="ayarlar">Ayarlar</string>
+    <string name="tema">Tema</string>
+    <string name="tema_acik">Açık</string>
+    <string name="tema_koyu">Koyu</string>
+    <string name="tema_akademik">Akademik</string>
+    <string name="cikis_yap">Google hesabından çık</string>
+    <string name="cikis_onay">Anahtar telefondan silinecek, tekrar giriş yapman gerekecek.</string>
+    <string name="status_pending">Okunmayı bekliyor</string>
+    <string name="menu">Diğer seçenekler</string>
 </resources>
