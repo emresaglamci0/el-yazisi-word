@@ -122,4 +122,32 @@ class ProjectStoreTest {
         assertFalse(File(tmp.root, "current").exists())
         assertEquals(listOf(p.id), s.list().map { it.id })
     }
+
+    @Test fun migrateV1FailureLeavesNoOrphanAndKeepsCurrent() {
+        val cur = File(tmp.root, "current").also { it.mkdirs() }
+        File(cur, "work.json").writeText(kotlinx.serialization.json.Json.encodeToString(Work.serializer(), Work(listOf(Page("1", "yok.jpg")))))
+        assertThrows(java.io.IOException::class.java) { store().migrateV1(now) }
+        assertEquals(0, File(tmp.root, "projects").listFiles().orEmpty().size)
+        assertTrue(File(cur, "work.json").exists())
+    }
+
+    @Test fun listSkipsInvalidAndUnreadableFolders() {
+        val s = store()
+        val ok = s.create("ok", now)
+        File(pdir("unreadable"), "project.json").mkdirs() // directory: readText throws IOException
+        assertEquals(listOf(ok.id), s.list().map { it.id })
+        assertTrue(File(pdir("unreadable"), "project.json").exists())
+        assertEquals(listOf(ok.id), s.purgeExpired(now + 8 * DAY_MS))
+    }
+
+    @Test fun secondCorruptionKeepsFirstBackup() {
+        val s = store()
+        val d = pdir("bad").also { it.mkdirs() }
+        File(d, "project.json").writeText("{bir")
+        s.list()
+        File(d, "project.json").writeText("{iki")
+        s.list()
+        assertEquals("{bir", File(d, "project.json.corrupt").readText())
+        assertEquals("{iki", File(d, "project.json.corrupt.1").readText())
+    }
 }

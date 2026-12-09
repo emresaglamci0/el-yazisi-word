@@ -38,12 +38,15 @@ class ProjectStore(private val dir: File) {
     }
 
     private fun backup(f: File): Project? {
-        Files.move(f.toPath(), File(f.parentFile, "project.json.corrupt").toPath(), REPLACE_EXISTING)
+        var t = File(f.parentFile, "project.json.corrupt")
+        var n = 1
+        while (t.exists()) t = File(f.parentFile, "project.json.corrupt.${n++}")
+        Files.move(f.toPath(), t.toPath())
         return null
     }
 
     fun list(): List<Project> =
-        root.listFiles { f -> f.isDirectory }.orEmpty().mapNotNull { load(it.name) }.sortedByDescending { it.lastModifiedAt }
+        root.listFiles { f -> f.isDirectory }.orEmpty().mapNotNull { runCatching { load(it.name) }.getOrNull() }.sortedByDescending { it.lastModifiedAt }
 
     /** Atomik yazar. Resim dosyalarina dokunmaz. */
     fun save(p: Project) {
@@ -105,11 +108,16 @@ class ProjectStore(private val dir: File) {
             createdAt = now, lastModifiedAt = now, expiresAt = now + 7 * DAY_MS, migratedFromV1 = true,
         )
         val d = projectDir(p.id).also { it.mkdirs() }
-        for (pg in work.pages) {
-            safeName(pg.imageFile, "imageFile")
-            File(cur, pg.imageFile).copyTo(File(d, pg.imageFile), overwrite = true)
+        try {
+            for (pg in work.pages) {
+                safeName(pg.imageFile, "imageFile")
+                File(cur, pg.imageFile).copyTo(File(d, pg.imageFile), overwrite = true)
+            }
+            save(p)
+        } catch (e: Exception) {
+            d.deleteRecursively() // yeni dizin, henuz project.json yok; current/ dokunulmaz
+            throw e
         }
-        save(p)
         cur.deleteRecursively()
         return p
     }
