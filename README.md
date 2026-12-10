@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="El Yazısı logosu" width="160"></p>
+
 # El Yazısı → Word
 
 Kâğıda el yazısıyla yazılmış metni telefonla tarayıp birkaç dokunuşla **Word** veya **PDF** dosyasına çeviren, ücretsiz bir Android uygulaması.
