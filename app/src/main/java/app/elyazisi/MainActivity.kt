@@ -40,11 +40,16 @@ import java.util.concurrent.TimeUnit
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.elyazisi.export.CsvWriter
 import app.elyazisi.export.DocxWriter
 import app.elyazisi.export.Exporter
+import app.elyazisi.export.FormExport
+import app.elyazisi.export.MIME_CSV
 import app.elyazisi.export.MIME_DOCX
 import app.elyazisi.export.MIME_PDF
+import app.elyazisi.export.MIME_XLSX
 import app.elyazisi.export.PdfWriter
+import app.elyazisi.export.XlsxWriter
 import app.elyazisi.key.GoogleAuth
 import app.elyazisi.key.KeyProvisioner
 import app.elyazisi.key.KeyVault
@@ -59,6 +64,10 @@ import app.elyazisi.ui.EditScreen
 import app.elyazisi.ui.Msg
 import app.elyazisi.ui.ProjectScreen
 import app.elyazisi.ui.ProjectsScreen
+import app.elyazisi.ui.ResearchPrefs
+import app.elyazisi.ui.form.FormReviewScreen
+import app.elyazisi.ui.form.ParticipantScreen
+import app.elyazisi.ui.form.TemplateScreen
 import app.elyazisi.ui.Screen
 import app.elyazisi.ui.SettingsScreen
 import app.elyazisi.ui.SetupScreen
@@ -111,16 +120,28 @@ class MainActivity : ComponentActivity() {
                 val jpegs = withContext(Dispatchers.IO) { uris.map { scannedJpeg(contentResolver, it) } }
                 // The open project may have closed meanwhile; then the scan still becomes a project.
                 newScanPending = false
-                if (scanTarget == ScanTarget.ADD_TO_OPEN && vm.state.value.open != null) vm.addPages(jpegs) else { vm.newProjectFromScan(jpegs); newScanPending = true }
+                val open = vm.state.value.open
+                when {
+                    scanTarget == ScanTarget.ADD_TO_OPEN && open != null -> vm.addPages(jpegs)
+                    scanTarget == ScanTarget.ADD_FORMS && open?.form != null -> vm.addForms(jpegs)
+                    scanTarget == ScanTarget.NEW_FORM || scanTarget == ScanTarget.ADD_FORMS -> { vm.newFormFromScan(jpegs, pagesPerForm); newScanPending = true }
+                    else -> { vm.newProjectFromScan(jpegs); newScanPending = true }
+                }
             } catch (e: Exception) {
                 toast(R.string.msg_page_read_failed)
             }
         }
     }
 
-    private enum class ScanTarget { NEW_PROJECT, ADD_TO_OPEN }
+    private enum class ScanTarget { NEW_PROJECT, ADD_TO_OPEN, NEW_FORM, ADD_FORMS }
     // Set before launching the scanner; saved so a rotation while scanning keeps it.
     private var scanTarget = ScanTarget.NEW_PROJECT
+    private var pagesPerForm = 1
+
+    private val researchPrefs by lazy { ResearchPrefs(this) }
+    private var research by mutableStateOf(false)
+    // The manual key screen opened from Settings goes back there, not to setup.
+    private var fallbackFromSettings = false
 
     private val themePrefs by lazy { ThemePrefs(this) }
     // Settings screen calls setTheme(); the state drives recomposition and the choice is persisted.
@@ -166,6 +187,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         themeChoice = themePrefs.get()
         savedInstanceState?.getString(SCAN_TARGET)?.let { scanTarget = ScanTarget.valueOf(it) }
+        savedInstanceState?.let { pagesPerForm = it.getInt(PAGES_PER_FORM, 1); fallbackFromSettings = it.getBoolean(FALLBACK_FROM_SETTINGS) }
+        research = researchPrefs.enabled()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "expiry", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<ExpiryWorker>(1, TimeUnit.DAYS).build(),
         )
@@ -203,6 +226,8 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(SCAN_TARGET, scanTarget.name)
+        outState.putInt(PAGES_PER_FORM, pagesPerForm)
+        outState.putBoolean(FALLBACK_FROM_SETTINGS, fallbackFromSettings)
     }
 
     @Composable
@@ -210,10 +235,14 @@ class MainActivity : ComponentActivity() {
         when (state.screen) {
             Screen.SETUP -> SetupScreen(state, onGoogle = { vm.setup(auth::accessToken) }, onFallback = { vm.show(Screen.FALLBACK) })
             Screen.FALLBACK -> {
-                BackHandler { vm.show(Screen.SETUP) }
-                FallbackScreen(state, vm::submitManualKey, ::openStudio, ::clipboardText) { vm.show(Screen.SETUP) }
+                val back = { vm.show(if (fallbackFromSettings) Screen.SETTINGS else Screen.SETUP); fallbackFromSettings = false }
+                BackHandler(onBack = back)
+                FallbackScreen(state, vm::submitManualKey, ::openStudio, ::clipboardText, back)
             }
-            Screen.PROJECTS -> ProjectsScreen(state, vm, snackbar, onScan = { scan(ScanTarget.NEW_PROJECT) })
+            Screen.PROJECTS -> {
+                LaunchedEffect(Unit) { fallbackFromSettings = false } // a key saved from Settings lands here
+                ProjectsScreen(state, vm, snackbar, onScan = { scan(ScanTarget.NEW_PROJECT) }, research, researchPrefs) { pagesPerForm = it; scan(ScanTarget.NEW_FORM) }
+            }
             Screen.PROJECT -> {
                 BackHandler(onBack = vm::closeProject)
                 ProjectScreen(state, vm, snackbar, onAddPages = { scan(ScanTarget.ADD_TO_OPEN) }, onExport = ::export)
@@ -224,10 +253,27 @@ class MainActivity : ComponentActivity() {
             }
             Screen.SETTINGS -> {
                 BackHandler { vm.show(Screen.PROJECTS) }
-                SettingsScreen(vm, snackbar, themeChoice, ::setTheme)
+                SettingsScreen(
+                    vm, snackbar, themeChoice, ::setTheme, research,
+                    onResearch = { research = it; researchPrefs.set(it) },
+                    onChangeKey = { fallbackFromSettings = true; vm.show(Screen.FALLBACK) },
+                )
             }
-            // Form screens come with the form UI; nothing opens them yet.
-            Screen.TEMPLATE, Screen.FORM_REVIEW, Screen.PARTICIPANT -> BackHandler(onBack = vm::closeProject)
+            Screen.TEMPLATE -> {
+                BackHandler { if (state.open?.form?.template != null) vm.show(Screen.FORM_REVIEW) else vm.closeProject() }
+                TemplateScreen(state, vm, snackbar)
+            }
+            Screen.FORM_REVIEW -> {
+                BackHandler(onBack = vm::closeProject)
+                FormReviewScreen(state, vm, snackbar, onAddForms = {
+                    pagesPerForm = state.open?.form?.pagesPerForm ?: 1
+                    scan(ScanTarget.ADD_FORMS)
+                }, onExport = ::export)
+            }
+            Screen.PARTICIPANT -> {
+                BackHandler { vm.show(Screen.FORM_REVIEW) }
+                ParticipantScreen(state, vm, snackbar)
+            }
         }
     }
 
@@ -270,6 +316,7 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
         }
+        vm.state.value.open?.form?.let { return exportForm(it, kind) }
         val texts = vm.state.value.open?.pages.orEmpty().map { it.text }
         val word = kind == ExportKind.WORD
         val mime = if (word) MIME_DOCX else MIME_PDF
@@ -287,7 +334,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Excel = Veri, Sözlük, Şüpheliler sheets; CSV and Word carry the Veri table; Paylaş shares the Excel file. */
+    private fun exportForm(form: app.elyazisi.form.FormData, kind: ExportKind) {
+        val (ext, mime) = when (kind) {
+            ExportKind.CSV -> "csv" to MIME_CSV
+            ExportKind.WORD -> "docx" to MIME_DOCX
+            else -> "xlsx" to MIME_XLSX
+        }
+        lifecycleScope.launch {
+            try {
+                val uri = withContext(Dispatchers.IO) {
+                    Exporter.saveToDownloads(this@MainActivity, Exporter.fileName(LocalDateTime.now(), ext, "elyazisi-veri"), mime) { out ->
+                        when (kind) {
+                            ExportKind.CSV -> CsvWriter.write(FormExport.veriText(form), out)
+                            ExportKind.WORD -> DocxWriter.writeTable(FormExport.veriText(form).map { r -> r.map { it.orEmpty() } }, out)
+                            else -> XlsxWriter.write(FormExport.tables(form).toList(), out)
+                        }
+                    }
+                }
+                if (kind == ExportKind.SHARE) Exporter.share(this@MainActivity, uri, mime) else toast(R.string.msg_saved)
+            } catch (e: Exception) {
+                toast(R.string.msg_export_failed)
+            }
+        }
+    }
+
     private fun toast(res: Int) = Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
 }
 
 private const val SCAN_TARGET = "scanTarget"
+private const val PAGES_PER_FORM = "pagesPerForm"
+private const val FALLBACK_FROM_SETTINGS = "fallbackFromSettings"

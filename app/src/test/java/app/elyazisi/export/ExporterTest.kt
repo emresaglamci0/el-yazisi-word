@@ -7,6 +7,7 @@ import org.junit.Test
 class ExporterTest {
     @Test fun fileNameFormat() {
         assertEquals("elyazisi-20261208-1805.docx", Exporter.fileName(LocalDateTime.of(2026, 12, 8, 18, 5), "docx"))
+        assertEquals("elyazisi-veri-20261208-1805.xlsx", Exporter.fileName(LocalDateTime.of(2026, 12, 8, 18, 5), "xlsx", "elyazisi-veri"))
     }
 
     @Test fun freeNameAppendsCounter() {

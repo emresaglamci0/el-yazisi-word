@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,7 +41,10 @@ import app.elyazisi.ui.theme.ThemeChoice
 import app.elyazisi.ui.theme.paletteOf
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, snackbar: SnackbarHostState, current: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
+fun SettingsScreen(
+    vm: AppViewModel, snackbar: SnackbarHostState, current: ThemeChoice, onTheme: (ThemeChoice) -> Unit,
+    research: Boolean, onResearch: (Boolean) -> Unit, onChangeKey: () -> Unit,
+) {
     var confirmSignOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TopBar(stringResource(R.string.ayarlar), onBack = { vm.show(Screen.PROJECTS) })
@@ -49,7 +54,15 @@ fun SettingsScreen(vm: AppViewModel, snackbar: SnackbarHostState, current: Theme
                 ThemeCard(t, t == current, Modifier.weight(1f)) { onTheme(t) }
             }
         }
+        Row(Modifier.fillMaxWidth().toggleable(research, role = Role.Switch, onValueChange = onResearch), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(stringResource(R.string.arastirmaci_modu), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.arastirmaci_aciklama), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(research, onCheckedChange = null)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) { SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) }
+        OutlinedButton(onChangeKey, Modifier.fillMaxWidth().height(48.dp), shape = cardShape()) { Text(stringResource(R.string.anahtari_degistir)) }
         OutlinedButton({ confirmSignOut = true }, Modifier.fillMaxWidth().height(48.dp), shape = cardShape()) {
             Text(stringResource(R.string.cikis_yap), color = MaterialTheme.colorScheme.error)
         }

@@ -1,6 +1,7 @@
 package app.elyazisi.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +14,18 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,12 +35,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.elyazisi.R
 import app.elyazisi.ui.theme.LocalPalette
 import app.elyazisi.work.Project
 
 @Composable
-fun ProjectsScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostState, onScan: () -> Unit) {
+fun ProjectsScreen(
+    state: UiState, vm: AppViewModel, snackbar: SnackbarHostState, onScan: () -> Unit,
+    research: Boolean, prefs: ResearchPrefs, onFormScan: (pagesPerForm: Int) -> Unit,
+) {
+    // 1 = privacy note (first time only), 2 = pages per form
+    var formStep by rememberSaveable { mutableIntStateOf(0) }
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         TopBar(stringResource(R.string.projelerim), onBack = null) {
@@ -57,8 +70,39 @@ fun ProjectsScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostState
             // Above the main button, never over it.
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
-        PrimaryButton(stringResource(R.string.sayfa_tara), onScan)
+        if (!research) PrimaryButton(stringResource(R.string.sayfa_tara), onScan)
+        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton(stringResource(R.string.sayfa_tara), onScan, Modifier.weight(1f))
+            PrimaryButton(stringResource(R.string.form_verisi), { formStep = if (prefs.privacySeen()) 2 else 1 }, Modifier.weight(1f))
+        }
     }
+    when (formStep) {
+        1 -> AlertDialog(
+            onDismissRequest = { formStep = 0 },
+            text = { Text(stringResource(R.string.form_gizlilik)) },
+            confirmButton = { TextButton({ prefs.setPrivacySeen(); formStep = 2 }) { Text(stringResource(R.string.anladim)) } },
+        )
+        2 -> PagesDialog({ formStep = 0; onFormScan(it) }, { formStep = 0 })
+    }
+}
+
+/** "Kaç sayfa?" with − / + between 1 and 10. */
+@Composable
+private fun PagesDialog(onDone: (Int) -> Unit, onDismiss: () -> Unit) {
+    var n by rememberSaveable { mutableIntStateOf(1) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.kac_sayfa)) },
+        text = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                GlyphButton("−", R.string.azalt, { n-- }, enabled = n > 1)
+                Text("$n", Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                GlyphButton("+", R.string.artir, { n++ }, enabled = n < 10)
+            }
+        },
+        confirmButton = { TextButton({ onDone(n) }) { Text(stringResource(R.string.tamam)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.iptal)) } },
+    )
 }
 
 @Composable
@@ -80,6 +124,11 @@ private fun ProjectCard(p: Project, now: Long, vm: AppViewModel, onClick: () -> 
                 Text(
                     stringResource(R.string.n_sayfa, p.pages.size), Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (p.form != null) Text(
+                    stringResource(R.string.form_etiketi),
+                    Modifier.padding(end = 4.dp).border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 )
                 DayBadge(p, now)
             }

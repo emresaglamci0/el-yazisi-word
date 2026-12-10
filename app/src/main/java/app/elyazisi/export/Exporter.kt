@@ -17,11 +17,13 @@ import java.time.format.DateTimeFormatter
 
 const val MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 const val MIME_PDF = "application/pdf"
+const val MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+const val MIME_CSV = "text/csv"
 
 // No properties here: keeps the object init free of Android classes for the JVM unit test.
 object Exporter {
-    fun fileName(now: LocalDateTime, ext: String): String =
-        "elyazisi-${now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))}.$ext"
+    fun fileName(now: LocalDateTime, ext: String, prefix: String = "elyazisi"): String =
+        "$prefix-${now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))}.$ext"
 
     /** Returns [name], or "base (n).ext" with the smallest n >= 1 for which [exists] is false. */
     fun freeName(name: String, exists: (String) -> Boolean): String {

@@ -46,7 +46,7 @@ import app.elyazisi.work.canExtend
 import app.elyazisi.work.daysLeft
 import app.elyazisi.work.expiresWithinDay
 
-enum class ExportKind { WORD, PDF, SHARE }
+enum class ExportKind { WORD, PDF, SHARE, EXCEL, CSV }
 
 @Composable
 fun ProjectScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostState, onAddPages: () -> Unit, onExport: (ExportKind) -> Unit) {
@@ -148,7 +148,7 @@ private fun ExportRow(primary: Boolean, enabled: Boolean, onExport: (ExportKind)
 }
 
 @Composable
-private fun RetentionRow(p: Project, now: Long, vm: AppViewModel) {
+internal fun RetentionRow(p: Project, now: Long, vm: AppViewModel) {
     val can = p.canExtend(now)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -162,7 +162,7 @@ private fun RetentionRow(p: Project, now: Long, vm: AppViewModel) {
 }
 
 @Composable
-private fun RenameDialog(current: String, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun RenameDialog(current: String, onDone: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
