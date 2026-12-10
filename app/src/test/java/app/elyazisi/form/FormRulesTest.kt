@@ -104,7 +104,7 @@ class FormRulesTest {
                 "m1" to Cell("6", CellStatus.OK),
             ),
         )
-        assertEquals(CellStatus.OKUNAMADI, r["m1"]!!.status)
+        assertEquals(Cell("6", CellStatus.SUPHELI), r["m1"]) // template edits never wipe values
         val r2 = revalidate(t, mapOf("m1" to Cell("6", CellStatus.KULLANICI)))
         assertEquals(CellStatus.SUPHELI, r2["m1"]!!.status)
         assertEquals("6", r2["m1"]!!.value)
@@ -128,7 +128,15 @@ class FormRulesTest {
     fun exportValueBlankForSuspicious() {
         assertNull(exportValue(likert(), Cell(null, CellStatus.COKLU)))
         assertNull(exportValue(likert(), Cell(null, CellStatus.BOS)))
-        assertEquals("120", exportValue(likert(), Cell("120", CellStatus.SUPHELI)))
+        assertNull(exportValue(likert(), Cell("120", CellStatus.SUPHELI)))
+    }
+
+    @Test
+    fun exportValueSupheliOnlyForNumber() {
+        assertEquals("120", exportValue(FormField("yas", type = FieldType.NUMBER, max = 99), Cell("120", CellStatus.SUPHELI)))
+        assertNull(exportValue(likert(), Cell("6", CellStatus.SUPHELI)))
+        assertNull(exportValue(FormField("c", type = FieldType.CHOICE, options = listOf("A")), Cell("B", CellStatus.SUPHELI)))
+        assertNull(exportValue(FormField("t", type = FieldType.TEXT), Cell("x", CellStatus.SUPHELI)))
     }
 
     @Test

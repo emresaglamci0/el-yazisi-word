@@ -65,11 +65,9 @@ fun revalidate(template: FormTemplate, cells: Map<String, Cell>): Map<String, Ce
                 when {
                     // kullanici bos birakti: oldugu gibi kalir
                     c.status == CellStatus.KULLANICI && c.value == null -> c
-                    r.status == CellStatus.OKUNAMADI -> when {
-                        c.status == CellStatus.OK -> Cell(null, CellStatus.OKUNAMADI)
-                        c.value != null -> c.copy(status = CellStatus.SUPHELI) // KULLANICI/SUPHELI: deger korunur
-                        else -> Cell(null, CellStatus.OKUNAMADI)
-                    }
+                    // sablon degisikligi degeri asla silmez: gecersiz kalan deger supheli olur
+                    r.status == CellStatus.OKUNAMADI ->
+                        if (c.value != null) c.copy(status = CellStatus.SUPHELI) else Cell(null, CellStatus.OKUNAMADI)
                     c.status == CellStatus.KULLANICI && r.status == CellStatus.OK -> c.copy(value = r.value)
                     else -> r
                 }
@@ -81,6 +79,8 @@ fun revalidate(template: FormTemplate, cells: Map<String, Cell>): Map<String, Ce
 fun exportValue(field: FormField, cell: Cell?): String? {
     if (cell == null || cell.status !in setOf(CellStatus.OK, CellStatus.KULLANICI, CellStatus.SUPHELI)) return null
     val v = cell.value ?: return null
+    // supheli deger yalniz sayi alaninda yazilir (aralik disi sayi); digerlerinde bos
+    if (cell.status == CellStatus.SUPHELI && field.type != FieldType.NUMBER) return null
     return if (field.type == FieldType.CHOICE) (field.options.indexOf(v) + 1).takeIf { it > 0 }?.toString() else v
 }
 

@@ -91,6 +91,7 @@ class AppViewModel(
         override suspend fun proposeTemplate(pages: List<ByteArray>): FormTemplate = error("not wired")
         override suspend fun readForm(pages: List<ByteArray>, template: FormTemplate): List<app.elyazisi.form.RawCell> = error("not wired")
     },
+    private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
 ) : ViewModel() {
     private val _state = MutableStateFlow(UiState(if (keys.load() != null) Screen.PROJECTS else Screen.SETUP))
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -102,8 +103,9 @@ class AppViewModel(
         enqueue = { if (loaded) queue.enqueue(it) },
         stop = { stop(it) },
         attempt = { attempt(it) },
+        sleep = sleep,
     )
-    private val queue = ReadQueue(viewModelScope, io, now).also { it.onStop = ::stop }
+    private val queue = ReadQueue(viewModelScope, io, now, sleep).also { it.onStop = ::stop }
     /** False until startup succeeds: never write over projects we could not read. */
     private var loaded = false
 
@@ -212,11 +214,15 @@ class AppViewModel(
             if (p == null || !withContext(io) { store.exists(id) }) {
                 forget(id)
                 _state.update { it.copy(screen = Screen.PROJECTS, message = Msg.PROJECT_DELETED) }
-            } else _state.update { it.copy(open = p, editingPageId = null, editingParticipantId = null, proposal = null, screen = screenOf(p), message = null) }
+            } else {
+                _state.update { it.copy(open = p, editingPageId = null, editingParticipantId = null, proposal = null, proposing = forms.isProposing(id), screen = screenOf(p), message = null) }
+                // A form left without a template (proposal failed, app closed) asks again rather than stay stuck.
+                if (p.form != null && p.form.template == null) forms.propose(id)
+            }
         }
     }
 
-    fun closeProject() = _state.update { it.copy(open = null, editingPageId = null, editingParticipantId = null, proposal = null, screen = Screen.PROJECTS, message = null) }
+    fun closeProject() = _state.update { it.copy(open = null, editingPageId = null, editingParticipantId = null, proposal = null, proposing = false, screen = Screen.PROJECTS, message = null) }
 
     fun editPage(pageId: String) = _state.update { it.copy(editingPageId = pageId, screen = Screen.EDIT) }
 
@@ -245,7 +251,7 @@ class AppViewModel(
                     }
                 }
                 put(p)
-                _state.update { it.copy(open = p, editingPageId = null, editingParticipantId = null, proposal = null, screen = screenOf(p), addedCount = jpegs.size, message = Msg.PAGES_ADDED) }
+                _state.update { it.copy(open = p, editingPageId = null, editingParticipantId = null, proposal = null, proposing = false, screen = screenOf(p), addedCount = jpegs.size, message = Msg.PAGES_ADDED) }
                 if (form != null) forms.propose(p.id)
             } catch (e: IOException) {
                 _state.update { it.copy(message = Msg.SAVE_FAILED) }
@@ -331,7 +337,7 @@ class AppViewModel(
     // --- form verisi (logic in FormFlow) ---
 
     fun retryProposal() { _state.value.open?.id?.let(forms::propose) }
-    fun confirmTemplate(t: FormTemplate) = forms.confirmTemplate(t)
+    fun confirmTemplate(t: FormTemplate, renames: Map<String, String> = emptyMap()) = forms.confirmTemplate(t, renames)
     fun readMissingFields() = forms.readMissingFields()
     fun setCell(participantId: String, field: String, value: String?) = forms.setCell(participantId, field, value)
     fun approve(participantId: String) = forms.approve(participantId)
@@ -399,7 +405,7 @@ class AppViewModel(
             s.copy(
                 projects = s.projects.filter { it.id != id },
                 open = if (wasOpen) null else s.open, editingPageId = if (wasOpen) null else s.editingPageId,
-                editingParticipantId = if (wasOpen) null else s.editingParticipantId, proposal = if (wasOpen) null else s.proposal,
+                editingParticipantId = if (wasOpen) null else s.editingParticipantId, proposal = if (wasOpen) null else s.proposal, proposing = if (wasOpen) false else s.proposing,
                 screen = if (wasOpen && s.screen in PROJECT_SCREENS) Screen.PROJECTS else s.screen,
             )
         }

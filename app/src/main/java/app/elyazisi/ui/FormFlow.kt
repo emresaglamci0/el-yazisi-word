@@ -11,7 +11,6 @@ import app.elyazisi.work.ProjectStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,11 +31,16 @@ internal class FormFlow(
     private val enqueue: (ReadJob) -> Unit,
     private val stop: (ReadError) -> Unit,
     private val attempt: suspend (suspend () -> List<RawCell>) -> List<RawCell>?,
+    private val sleep: suspend (Long) -> Unit,
 ) {
+    /** Projects whose template is being proposed; one proposal per project at a time. */
+    private val proposingIds = mutableSetOf<String>()
+
+    fun isProposing(pid: String) = pid in proposingIds
     /** Locks the (edited) template, rechecks saved values on the phone, then reads the unread participants. */
-    fun confirmTemplate(t: FormTemplate) {
+    fun confirmTemplate(t: FormTemplate, renames: Map<String, String>) {
         val pid = state.value.open?.id ?: return
-        changeForm { it.confirmTemplate(t) }
+        changeForm { it.confirmTemplate(t, renames) }
         state.update { it.copy(proposal = null, screen = Screen.FORM_REVIEW) }
         readUnread(pid)
     }
@@ -52,11 +56,13 @@ internal class FormFlow(
 
     /** Numbers are never given again; the participant's page images go once project.json no longer lists them. */
     fun deleteParticipant(participantId: String) {
-        val p = state.value.open ?: return
-        val part = p.form?.participants?.find { it.id == participantId } ?: return
-        val pages = p.pages.filter { it.id in part.pageIds }
-        change(p.id, { pages.forEach { store.deleteImage(p.id, it) } }) {
-            it.copy(pages = it.pages - pages.toSet(), form = it.form?.removeParticipant(participantId))
+        val pid = state.value.open?.id ?: return
+        var gone = emptyList<app.elyazisi.work.Page>()
+        change(pid, { gone.forEach { store.deleteImage(pid, it) } }) { p ->
+            p.form?.participants?.find { it.id == participantId }?.let { part ->
+                gone = p.pages.filter { it.id in part.pageIds }
+                p.copy(pages = p.pages.filter { it.id !in part.pageIds }, form = p.form.removeParticipant(participantId))
+            }
         }
         state.update { if (it.editingParticipantId == participantId) it.copy(editingParticipantId = null, screen = Screen.FORM_REVIEW) else it }
     }
@@ -88,23 +94,26 @@ internal class FormFlow(
 
     /** Asks Gemini for a template from the first participant's pages; one call, outside the read queue. */
     fun propose(pid: String) {
-        if (state.value.proposing) return
+        if (pid in proposingIds) return
         val p = find(pid) ?: return
         val first = p.form?.participants?.firstOrNull() ?: return
         val pages = first.pageIds.mapNotNull { id -> p.pages.find { it.id == id } }
-        state.update { it.copy(proposing = true, message = it.message.takeIf { m -> m == Msg.PAGES_ADDED }) }
+        proposingIds += pid
+        state.update { it.copy(proposing = it.open?.id == pid || it.proposing, message = it.message.takeIf { m -> m == Msg.PAGES_ADDED }) }
+        fun ifOpen(f: (UiState) -> UiState) = state.update { if (it.open?.id == pid) f(it) else it }
         scope.launch {
             try {
                 val t = withContext(io) { proposeWithRetry(pages.map { store.imageBytes(pid, it) }) }
-                if (state.value.open?.id == pid) state.update { it.copy(proposal = t) }
+                ifOpen { it.copy(proposal = t) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ReadError) {
-                if (e is ReadError.RateLimited || e is ReadError.Failed) state.update { it.copy(message = Msg.TEMPLATE_FAILED) } else stop(e)
+                if (e is ReadError.RateLimited || e is ReadError.Failed) ifOpen { it.copy(message = Msg.TEMPLATE_FAILED) } else stop(e)
             } catch (e: Exception) {
-                state.update { it.copy(message = Msg.TEMPLATE_FAILED) }
+                ifOpen { it.copy(message = Msg.TEMPLATE_FAILED) }
             } finally {
-                state.update { it.copy(proposing = false) }
+                proposingIds -= pid
+                ifOpen { it.copy(proposing = false) }
             }
         }
     }
@@ -117,7 +126,7 @@ internal class FormFlow(
                 return reader.proposeTemplate(pages)
             } catch (e: ReadError.RateLimited) {
                 if (++tries > 3) throw e
-                delay(e.retryAfterMs.coerceIn(1_000, 120_000))
+                sleep(e.retryAfterMs.coerceIn(1_000, 120_000))
             }
         }
     }

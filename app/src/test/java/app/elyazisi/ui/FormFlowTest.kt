@@ -177,8 +177,68 @@ class FormFlowTest {
         vm.confirmTemplate(FormTemplate(groups = listOf(ItemGroup("m", 1, 2, 1, 3)))); advanceUntilIdle()
         assertEquals(before, fr.reads.size)
         val cells = vm.saved().participants[0].cells
-        assertEquals(CellStatus.OKUNAMADI, cells["m1"]!!.status)
+        assertEquals(app.elyazisi.form.Cell("4", CellStatus.SUPHELI), cells["m1"])
         assertEquals("2", cells["m2"]!!.value)
+    }
+
+    @Test fun userValueFlaggedByTemplateNotOverwrittenByRead() = runTest {
+        val fr = FakeFormReader(T) { ok("m1" to "4", "m2" to "4") }
+        val vm = vm(fr)
+        advanceUntilIdle()
+        vm.newFormFromScan(jpegs(1, 2), 2); advanceUntilIdle()
+        vm.setCell("K001", "m1", "9"); advanceUntilIdle()
+        vm.confirmTemplate(T); advanceUntilIdle()
+        val cells = vm.saved().participants[0].cells
+        assertEquals(app.elyazisi.form.Cell("9", CellStatus.SUPHELI), cells["m1"])
+        assertEquals("4", cells["m2"]!!.value)
+    }
+
+    @Test fun renameKeepsCells() = runTest {
+        val t = FormTemplate(fields = listOf(FormField("yas", type = FieldType.NUMBER)))
+        val fr = FakeFormReader(t) { ok("yas" to "30") }
+        val vm = vm(fr)
+        advanceUntilIdle()
+        vm.newFormFromScan(jpegs(1, 2), 2); advanceUntilIdle()
+        vm.confirmTemplate(t); advanceUntilIdle()
+        vm.confirmTemplate(FormTemplate(fields = listOf(FormField("Yaşı", type = FieldType.NUMBER))), mapOf("yas" to "Yaşı")); advanceUntilIdle()
+        val cells = vm.saved().participants[0].cells
+        assertEquals(setOf("yasi"), cells.keys)
+        assertEquals(app.elyazisi.form.Cell("30", CellStatus.OK), cells["yasi"])
+        assertEquals(1, fr.reads.size)
+    }
+
+    @Test fun openTemplateLessFormProposes() = runTest {
+        val s = store()
+        val c = s.create("F", t0)
+        val pages = jpegs(1, 2).map { s.addImage(c.id, it) }
+        s.save(c.copy(pages = pages, form = app.elyazisi.form.FormData(2).addParticipants(pages.map { it.id })))
+        val fr = FakeFormReader(T) { emptyList() }
+        val vm = vm(fr)
+        advanceUntilIdle()
+        vm.openProject(c.id); advanceUntilIdle()
+        assertEquals(Screen.TEMPLATE, vm.state.value.screen)
+        assertEquals(listOf(listOf(1, 2)), fr.proposed)
+        assertEquals(T, vm.state.value.proposal)
+    }
+
+    @Test fun twoFormsProposeIndependently() = runTest {
+        val never = CompletableDeferred<Unit>()
+        val proposed = mutableListOf<Int>()
+        val fr = object : FormReaderApi {
+            override suspend fun proposeTemplate(pages: List<ByteArray>): FormTemplate {
+                proposed += pages[0][0].toInt()
+                if (pages[0][0].toInt() == 1) never.await()
+                return T
+            }
+            override suspend fun readForm(pages: List<ByteArray>, template: FormTemplate) = emptyList<RawCell>()
+        }
+        val vm = vm(fr)
+        advanceUntilIdle()
+        vm.newFormFromScan(jpegs(1, 2), 2); advanceUntilIdle()
+        vm.newFormFromScan(jpegs(5, 2), 2); advanceUntilIdle()
+        assertEquals(listOf(1, 5), proposed)
+        assertEquals(T, vm.state.value.proposal)
+        assertFalse(vm.state.value.proposing)
     }
 
     @Test fun confirmUniquifiesNames() = runTest {
