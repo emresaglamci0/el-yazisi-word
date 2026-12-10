@@ -4,6 +4,12 @@
 
 Kâğıda el yazısıyla yazılmış metni telefonla tarayıp birkaç dokunuşla **Word** veya **PDF** dosyasına çeviren, ücretsiz bir Android uygulaması.
 
+<p align="center">
+  <a href="https://github.com/emresaglamci0/el-yazisi-word/releases/latest/download/elyazisi.apk"><b>📥 Uygulamayı indir (elyazisi.apk)</b></a>
+  <br>
+  <sub>Android · ücretsiz · kurulum adımları aşağıda, <a href="#kurulum">Kurulum</a> bölümünde</sub>
+</p>
+
 ## Ne işe yarar?
 
 **Yapay zekâyla çalışırken maliyeti düşürür.** El yazısı bir sayfanın fotoğrafını yapay zekâya gönderdiğinizde, model işe önce görseli çözmekle, yani yazıyı okumakla başlar. Bu ek bir iş yükü ve maliyettir. Aynı sayfayla birkaç kez çalıştığınızda bu işlem her seferinde baştan yapılır. Bu uygulama yazıyı bir kez metne çevirir. Sonra elinizde düzenlenebilir bir metin olur ve onu istediğiniz kadar kullanabilirsiniz.
@@ -26,7 +32,7 @@ Sayfa görüntüleri okunmak için Google Gemini'ye gönderilir. Ücretsiz kulla
 
 ## Kurulum
 
-Uygulama yalnızca Android'de çalışır ve şu an Play Store'da değildir. Uygulama dosyasını (`elyazisi.apk`) **[Sürümler sayfasından](https://github.com/emresaglamci0/el-yazisi-word/releases/latest)** indirin.
+Uygulama yalnızca Android'de çalışır ve şu an Play Store'da değildir. Uygulama dosyasını **[buradan indirin (elyazisi.apk)](https://github.com/emresaglamci0/el-yazisi-word/releases/latest/download/elyazisi.apk)**.
 
 **Samsung telefonunuz varsa önce:** Ayarlar → Güvenlik ve gizlilik → **Otomatik Engelleyici**'yi kapatın. Açıksa telefon kurulumu engelleyebilir. Kurulum bitince tekrar açabilirsiniz.
 
