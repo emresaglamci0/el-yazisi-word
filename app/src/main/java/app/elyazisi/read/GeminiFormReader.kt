@@ -135,7 +135,7 @@ class GeminiFormReader(
                 val bit = g.int("bit") ?: return@mapNotNull null
                 val min = g.int("min") ?: return@mapNotNull null
                 val max = g.int("max") ?: return@mapNotNull null
-                if (bas > bit || min > max || bit - bas + 1 > 500) return@mapNotNull null
+                if (bas > bit || min > max || bit.toLong() - bas + 1 > 500) return@mapNotNull null
                 val base = toVarName(g.str("onek") ?: "")
                 var prefix = base
                 var n = 2

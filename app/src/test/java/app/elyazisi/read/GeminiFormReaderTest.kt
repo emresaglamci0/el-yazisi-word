@@ -100,7 +100,9 @@ class GeminiFormReaderTest {
 
     @Test fun hugeGroupDropped() = runTest {
         val http = FakeHttp().on("POST", url, body = reply("""{"alanlar":[{"ad":" ","soru":"Yaş","tur":"sayi"}],
-            "gruplar":[{"onek":"m","bas":1,"bit":501,"min":1,"max":5},{"onek":"k","bas":1,"bit":500,"min":1,"max":5}],
+            "gruplar":[{"onek":"m","bas":1,"bit":501,"min":1,"max":5},
+            {"onek":"o","bas":0,"bit":2147483647,"min":1,"max":5},
+            {"onek":"p","bas":-2000000000,"bit":2000000000,"min":1,"max":5},{"onek":"k","bas":1,"bit":500,"min":1,"max":5}],
             "kagit_no_var":false}"""))
         val t = reader(http).proposeTemplate(listOf(jpeg))
         assertEquals(listOf("k"), t.groups.map { it.prefix })
