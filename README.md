@@ -24,7 +24,7 @@ Sayfa görüntüleri okunmak için Google Gemini'ye gönderilir. Ücretsiz kulla
 
 ## Kurulum
 
-Uygulama yalnızca Android'de çalışır ve şu an Play Store'da değildir. Uygulama dosyası (`elyazisi.apk`) ile kurulur. Google ile giriş yapabilmek için e-postanızın test kullanıcısı olarak eklenmiş olması gerekir.
+Uygulama yalnızca Android'de çalışır ve şu an Play Store'da değildir. Uygulama dosyasını (`elyazisi.apk`) **[Sürümler sayfasından](https://github.com/emresaglamci0/el-yazisi-word/releases/latest)** indirin. Google ile giriş yapabilmek için e-postanızın test kullanıcısı olarak eklenmiş olması gerekir.
 
 **Samsung telefonunuz varsa önce:** Ayarlar → Güvenlik ve gizlilik → **Otomatik Engelleyici**'yi kapatın. Açıksa telefon kurulumu engelleyebilir. Kurulum bitince tekrar açabilirsiniz.
 
