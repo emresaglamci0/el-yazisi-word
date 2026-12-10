@@ -83,6 +83,30 @@ class GeminiFormReaderTest {
         assertTrue(body.contains("m1"))
     }
 
+    @Test fun readSendsLabels() = runTest {
+        val http = FakeHttp().on("POST", url, body = reply("""{"alanlar":[]}"""))
+        val tpl = FormTemplate(
+            listOf(FormField("yas", "Kaç yaşındasınız", FieldType.NUMBER), FormField("not", "", FieldType.TEXT)),
+            listOf(ItemGroup("m", 1, 2, 1, 5, listOf("Madde bir metni"))),
+        )
+        reader(http).readForm(listOf(jpeg), tpl)
+        val b = kotlinx.serialization.json.Json.parseToJsonElement(http.calls.single().body!!).toString()
+        assertTrue(b.contains("Kaç yaşındasınız"))
+        assertTrue(b.contains("Madde bir metni"))
+        assertTrue(b.contains("\\\"tur\\\":\\\"sayi\\\""))
+        assertTrue(b.contains("\\\"tur\\\":\\\"madde\\\""))
+        assertTrue(b.contains("\\\"tur\\\":\\\"metin\\\""))
+    }
+
+    @Test fun hugeGroupDropped() = runTest {
+        val http = FakeHttp().on("POST", url, body = reply("""{"alanlar":[{"ad":" ","soru":"Yaş","tur":"sayi"}],
+            "gruplar":[{"onek":"m","bas":1,"bit":501,"min":1,"max":5},{"onek":"k","bas":1,"bit":500,"min":1,"max":5}],
+            "kagit_no_var":false}"""))
+        val t = reader(http).proposeTemplate(listOf(jpeg))
+        assertEquals(listOf("k"), t.groups.map { it.prefix })
+        assertEquals("yas", t.fields.single().name)
+    }
+
     @Test fun read429MinuteIsRateLimited() = runTest {
         assertEquals(ReadError.RateLimited(17_000), readError(FakeHttp().on("POST", url, 429,
             """{"error":{"details":[{"violations":[{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},{"retryDelay": "17s"}]}}""")))

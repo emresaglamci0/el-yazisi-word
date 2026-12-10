@@ -121,7 +121,7 @@ class GeminiFormReader(
         val j = call(pages, TEMPLATE_PROMPT, TEMPLATE_SCHEMA)
         try {
             val raw = j["alanlar"]?.jsonArray.orEmpty().map { it.jsonObject }
-            val fieldNames = uniqueNames(raw.map { toVarName(it.str("ad") ?: it.str("soru") ?: "") })
+            val fieldNames = uniqueNames(raw.map { toVarName(it.str("ad")?.takeIf { s -> s.isNotBlank() } ?: it.str("soru") ?: "") })
             val fields = raw.mapIndexed { i, f ->
                 FormField(
                     name = fieldNames[i], label = f.str("soru") ?: "",
@@ -135,7 +135,7 @@ class GeminiFormReader(
                 val bit = g.int("bit") ?: return@mapNotNull null
                 val min = g.int("min") ?: return@mapNotNull null
                 val max = g.int("max") ?: return@mapNotNull null
-                if (bas > bit || min > max) return@mapNotNull null
+                if (bas > bit || min > max || bit - bas + 1 > 500) return@mapNotNull null
                 val base = toVarName(g.str("onek") ?: "")
                 var prefix = base
                 var n = 2
@@ -156,7 +156,10 @@ class GeminiFormReader(
         val spec = JsonArray(template.allFields().map { f ->
             buildJsonObject {
                 put("ad", f.name)
-                put("tur", f.type.name.lowercase())
+                if (f.label.isNotEmpty()) put("soru", f.label)
+                put("tur", when (f.type) {
+                    FieldType.NUMBER -> "sayi"; FieldType.CHOICE -> "secenek"; FieldType.TEXT -> "metin"; FieldType.LIKERT -> "madde"
+                })
                 f.min?.let { put("min", it) }
                 f.max?.let { put("max", it) }
                 if (f.options.isNotEmpty()) put("secenekler", JsonArray(f.options.map { JsonPrimitive(it) }))
