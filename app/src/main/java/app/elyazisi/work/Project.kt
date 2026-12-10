@@ -23,4 +23,5 @@ data class Project(
     val expiresAt: Long,
     val notifiedAt: Long? = null,
     val migratedFromV1: Boolean = false,
+    val form: app.elyazisi.form.FormData? = null,
 )

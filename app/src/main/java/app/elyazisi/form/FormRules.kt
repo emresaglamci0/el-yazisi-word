@@ -1,0 +1,83 @@
+package app.elyazisi.form
+
+import java.util.Locale
+
+private val TR = Locale("tr")
+private val INT = Regex("^-?[0-9]+$")
+
+fun splitIntoParticipants(pageIds: List<String>, pagesPerForm: Int, startNumber: Int): List<Participant> =
+    pageIds.chunked(pagesPerForm).mapIndexed { i, ids ->
+        Participant("K%03d".format(startNumber + i), ids, incompletePages = ids.size < pagesPerForm)
+    }
+
+private fun asInt(s: String): Int? = s.trim().takeIf { INT.matches(it) }?.toIntOrNull()
+
+private fun matchOption(f: FormField, v: String): String? {
+    val k = v.trim().lowercase(TR)
+    return f.options.firstOrNull { it.trim().lowercase(TR) == k }
+}
+
+/** Değeri türe göre denetler; geçersizse OKUNAMADI. */
+private fun check(f: FormField, value: String?): Cell {
+    val bad = Cell(null, CellStatus.OKUNAMADI)
+    if (value == null) return bad
+    return when (f.type) {
+        FieldType.LIKERT -> {
+            val n = asInt(value) ?: return bad
+            if ((f.min != null && n < f.min) || (f.max != null && n > f.max)) bad else Cell(n.toString(), CellStatus.OK)
+        }
+        FieldType.NUMBER -> {
+            val n = asInt(value) ?: return bad
+            val out = (f.min != null && n < f.min) || (f.max != null && n > f.max)
+            Cell(n.toString(), if (out) CellStatus.SUPHELI else CellStatus.OK)
+        }
+        FieldType.CHOICE -> matchOption(f, value)?.let { Cell(it, CellStatus.OK) } ?: bad
+        FieldType.TEXT -> {
+            val t = value.replace(Regex("[ \t\r\n]+"), " ").trim()
+            if (t.isEmpty()) Cell(null, CellStatus.BOS) else Cell(t, CellStatus.OK)
+        }
+    }
+}
+
+fun validate(template: FormTemplate, raw: List<RawCell>): Map<String, Cell> {
+    val byName = raw.associateBy { it.name }
+    return template.allFields().associate { f ->
+        val r = byName[f.name]
+        f.name to when {
+            r == null -> Cell(null, CellStatus.OKUNAMADI)
+            r.status == "bos" -> Cell(null, CellStatus.BOS)
+            r.status == "coklu" -> Cell(null, CellStatus.COKLU, r.values)
+            r.status == "ok" -> check(f, r.value)
+            else -> Cell(null, CellStatus.OKUNAMADI)
+        }
+    }
+}
+
+fun revalidate(template: FormTemplate, cells: Map<String, Cell>): Map<String, Cell> =
+    template.allFields().associate { f ->
+        val c = cells[f.name]
+        f.name to when {
+            c == null -> Cell()
+            c.status == CellStatus.OK || c.status == CellStatus.KULLANICI || c.status == CellStatus.SUPHELI -> {
+                val r = check(f, c.value)
+                when {
+                    r.status == CellStatus.OKUNAMADI ->
+                        if (c.status == CellStatus.KULLANICI) c.copy(status = CellStatus.SUPHELI)
+                        else Cell(null, CellStatus.OKUNAMADI)
+                    c.status == CellStatus.KULLANICI && r.status == CellStatus.OK -> c.copy(value = r.value)
+                    else -> r
+                }
+            }
+            else -> c
+        }
+    }
+
+fun exportValue(field: FormField, cell: Cell?): String? {
+    if (cell == null || cell.status !in setOf(CellStatus.OK, CellStatus.KULLANICI, CellStatus.SUPHELI)) return null
+    val v = cell.value ?: return null
+    return if (field.type == FieldType.CHOICE) (field.options.indexOf(v) + 1).takeIf { it > 0 }?.toString() else v
+}
+
+fun duplicatePaperNumbers(participants: List<Participant>, fieldName: String = "kagit_no"): Set<String> =
+    participants.mapNotNull { it.cells[fieldName]?.value?.takeIf { v -> v.isNotBlank() } }
+        .groupingBy { it }.eachCount().filterValues { it > 1 }.keys
