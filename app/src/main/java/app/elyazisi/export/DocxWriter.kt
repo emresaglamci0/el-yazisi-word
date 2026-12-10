@@ -44,7 +44,7 @@ object DocxWriter {
     )
     private val lineBreak = Regex("\r\n|\r|\n")
 
-    private fun esc(s: String) = illegal.replace(s, "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    internal fun esc(s: String) = illegal.replace(s, "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     fun write(pages: List<String>, out: OutputStream) {
         val body = StringBuilder()
@@ -55,6 +55,25 @@ object DocxWriter {
                 else body.append("<w:p><w:r><w:t xml:space=\"preserve\">").append(esc(line)).append("</w:t></w:r></w:p>")
             }
         }
+        pack(body.toString(), out)
+    }
+
+    /** Simple bordered table, one row per list; same Times New Roman 14 defaults. */
+    fun writeTable(rows: List<List<String>>, out: OutputStream) {
+        val b = StringBuilder("<w:tbl><w:tblPr><w:tblBorders>")
+        for (side in listOf("top", "left", "bottom", "right", "insideH", "insideV"))
+            b.append("<w:$side w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/>")
+        b.append("</w:tblBorders></w:tblPr>")
+        for (row in rows) {
+            b.append("<w:tr>")
+            for (c in row) b.append("<w:tc><w:p><w:r><w:t xml:space=\"preserve\">").append(esc(c)).append("</w:t></w:r></w:p></w:tc>")
+            b.append("</w:tr>")
+        }
+        b.append("</w:tbl><w:p/>") // a body must end with a paragraph before sectPr
+        pack(b.toString(), out)
+    }
+
+    private fun pack(body: String, out: OutputStream) {
         val doc = DECL + "<w:document xmlns:w=\"$W\" xmlns:r=\"$R\"><w:body>$body" +
             "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/></w:sectPr></w:body></w:document>"
 

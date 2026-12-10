@@ -59,4 +59,18 @@ class DocxWriterTest {
         DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(ByteArrayInputStream(doc.toByteArray(Charsets.UTF_8)))
     }
+
+    @Test fun tableHasRowsAndCells() {
+        val bos = ByteArrayOutputStream()
+        DocxWriter.writeTable(listOf(listOf("a", "Ş & b"), listOf("c", "d"), listOf("e", "f")), bos)
+        val zin = ZipInputStream(ByteArrayInputStream(bos.toByteArray()))
+        val m = mutableMapOf<String, String>()
+        while (true) { val e = zin.nextEntry ?: break; m[e.name] = zin.readBytes().toString(Charsets.UTF_8) }
+        val doc = m.getValue("word/document.xml")
+        assertTrue(doc.contains("<w:tbl>"))
+        assertEquals(3, Regex("<w:tr>").findAll(doc).count())
+        assertEquals(6, Regex("<w:tc>").findAll(doc).count())
+        assertTrue(doc.contains("Ş &amp; b"))
+        DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(ByteArrayInputStream(doc.toByteArray(Charsets.UTF_8)))
+    }
 }
