@@ -47,6 +47,10 @@
     <string name="btn_back">Geri</string>
     <string name="iptal">İptal</string>
     <string name="tamam">Tamam</string>
+    <string name="bilgi_baslik">Bilgilendirme</string>
+    <string name="bilgi_metin">Bu uygulama, el yazını okumak için Google Gemini yapay zekâsını kullanır. Taradığın sayfaların görüntüleri okunmak üzere Google\'a gönderilir. Ücretsiz kullanımda Google bu verileri ürünlerini geliştirmek için kullanabilir. Kişisel bilgi içeren belgeleri taramadan önce bunu göz önünde bulundur.</string>
+    <string name="bir_daha_gosterme">Bir daha gösterme</string>
+    <string name="anladim">Anladım</string>
     <string name="uygulama_adi">El Yazısı</string>
     <string name="projelerim">Projelerim</string>
     <string name="sayfa_ekle">＋ Sayfa ekle</string>

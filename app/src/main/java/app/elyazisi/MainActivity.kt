@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -62,6 +63,7 @@ import app.elyazisi.ui.SettingsScreen
 import app.elyazisi.ui.SetupScreen
 import app.elyazisi.ui.UiState
 import app.elyazisi.ui.ConfirmDialog
+import app.elyazisi.ui.StartupNotice
 import app.elyazisi.ui.res
 import app.elyazisi.ui.scannedJpeg
 import app.elyazisi.ui.theme.ElYaziTheme
@@ -184,6 +186,12 @@ class MainActivity : ComponentActivity() {
                             ConfirmDialog(R.string.izin_aciklama, R.string.izin_evet, onConfirm = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }, onDismiss = done, dismiss = R.string.izin_hayir)
                         }
                         if (state.screen != Screen.SETUP && state.screen != Screen.FALLBACK) Messages(state, snackbar)
+                        // rememberSaveable: once per launch, not again on recreation.
+                        var showNotice by rememberSaveable { mutableStateOf(!notifPrefs.getBoolean("notice_hidden", false)) }
+                        if (showNotice) StartupNotice { hide ->
+                            showNotice = false
+                            if (hide) notifPrefs.edit().putBoolean("notice_hidden", true).apply()
+                        }
                     }
                 }
             }
