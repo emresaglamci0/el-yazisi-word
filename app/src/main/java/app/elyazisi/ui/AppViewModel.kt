@@ -337,7 +337,8 @@ class AppViewModel(
     // --- form verisi (logic in FormFlow) ---
 
     fun retryProposal() { _state.value.open?.id?.let(forms::propose) }
-    fun confirmTemplate(t: FormTemplate, renames: Map<String, String> = emptyMap()) = forms.confirmTemplate(t, renames)
+    fun confirmTemplate(t: FormTemplate, renames: Map<String, String> = emptyMap(), dropped: Set<String> = emptySet()) =
+        forms.confirmTemplate(t, renames, dropped)
     fun readMissingFields() = forms.readMissingFields()
     fun setCell(participantId: String, field: String, value: String?) = forms.setCell(participantId, field, value)
     fun approve(participantId: String) = forms.approve(participantId)

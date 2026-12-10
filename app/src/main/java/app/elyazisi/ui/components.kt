@@ -39,6 +39,12 @@ const val GLYPH_SETTINGS = "⚙︎"
 const val GLYPH_UP = "↑"
 const val GLYPH_DOWN = "↓"
 const val GLYPH_DELETE = "✕"
+const val GLYPH_MINUS = "−"
+const val GLYPH_PLUS = "+"
+const val GLYPH_DROPDOWN = " ▾"
+/** Cell not read yet / unreadable. */
+const val GLYPH_PENDING = "…"
+const val GLYPH_UNKNOWN = "?"
 
 /** The text color on the yellow accent; dark in every theme so it stays readable. */
 private val ON_ACCENT = Color(0xFF1E2A24)

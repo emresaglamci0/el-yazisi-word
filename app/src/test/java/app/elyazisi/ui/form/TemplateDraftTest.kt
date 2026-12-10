@@ -40,4 +40,21 @@ class TemplateDraftTest {
         assertFalse(d.copy(fields = d.fields + DraftField(null, "m2", "", FieldType.TEXT)).valid) // clashes with a group item
         assertFalse(TemplateDraft(emptyList(), emptyList()).valid)
     }
+
+    @Test fun problemsNameTheReason() {
+        val d = TemplateDraft.of(t)
+        assertEquals(DraftProblem.EMPTY, TemplateDraft(emptyList(), emptyList()).problem)
+        assertEquals(DraftProblem.NO_OPTIONS, d.copy(fields = listOf(d.fields[1].copy(options = ""))).problem)
+        assertEquals(DraftProblem.GROUP_TOO_BIG, d.copy(groups = listOf(d.groups[0].copy(to = "501"))).problem)
+        assertEquals(DraftProblem.NAME, d.copy(fields = listOf(d.fields[0].copy(name = " "))).problem)
+        assertEquals(DraftProblem.NUMBERS, d.copy(fields = d.fields + DraftField(null, "x", "", FieldType.LIKERT)).problem)
+    }
+
+    @Test fun droppedListsDeletedOriginals() {
+        val d = TemplateDraft.of(t)
+        assertEquals(emptySet<String>(), d.dropped())
+        // yas deleted, then added back as a new row; the group loses item 1.
+        val e = d.copy(fields = d.fields.drop(1) + DraftField(null, "yas", "", FieldType.NUMBER), groups = listOf(d.groups[0].copy(from = "2")))
+        assertEquals(setOf("yas", "m1"), e.dropped())
+    }
 }

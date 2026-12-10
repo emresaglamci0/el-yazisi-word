@@ -125,7 +125,12 @@
     <string name="grup_oneki">Ön ek</string>
     <string name="ilk_madde">İlk no</string>
     <string name="son_madde">Son no</string>
-    <string name="sablon_gecersiz">Kırmızı satırları düzelt: ad boş ya da başka satırla aynı, sayılar eksik ya da aralık ters.</string>
+    <string name="sablon_bos">En az bir alan ya da madde grubu ekle.</string>
+    <string name="sablon_ad">Kırmızı satırda ad boş ya da başka bir satırla aynı.</string>
+    <string name="sablon_sayi">Kırmızı satırda sayılar eksik ya da en az, en çoktan büyük.</string>
+    <string name="sablon_secenek">Seçenek alanına seçenekleri virgülle ayırarak yaz.</string>
+    <string name="sablon_buyuk_grup">Bir madde grubu en fazla 500 madde olabilir.</string>
+    <string name="coklu_isaret">%1$s ve %2$s</string>
     <string name="onayli">Onaylı</string>
     <string name="bakilmadi">Bakılmadı</string>
     <string name="n_supheli_hucre">%1$d şüpheli</string>

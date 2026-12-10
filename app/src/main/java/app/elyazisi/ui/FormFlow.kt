@@ -38,9 +38,9 @@ internal class FormFlow(
 
     fun isProposing(pid: String) = pid in proposingIds
     /** Locks the (edited) template, rechecks saved values on the phone, then reads the unread participants. */
-    fun confirmTemplate(t: FormTemplate, renames: Map<String, String>) {
+    fun confirmTemplate(t: FormTemplate, renames: Map<String, String>, dropped: Set<String>) {
         val pid = state.value.open?.id ?: return
-        changeForm { it.confirmTemplate(t, renames) }
+        changeForm { it.confirmTemplate(t, renames, dropped) }
         state.update { it.copy(proposal = null, screen = Screen.FORM_REVIEW) }
         readUnread(pid)
     }

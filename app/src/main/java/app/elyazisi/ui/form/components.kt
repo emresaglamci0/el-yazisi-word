@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,8 @@ import app.elyazisi.form.Cell
 import app.elyazisi.form.CellStatus
 import app.elyazisi.form.FieldType
 import app.elyazisi.form.FormField
+import app.elyazisi.ui.GLYPH_PENDING
+import app.elyazisi.ui.GLYPH_UNKNOWN
 import app.elyazisi.ui.PageImage
 import app.elyazisi.ui.cardShape
 import app.elyazisi.ui.theme.LocalPalette
@@ -84,11 +87,16 @@ fun ZoomablePage(page: Page, load: (Page) -> ByteArray, modifier: Modifier = Mod
     }
 }
 
-/** What a cell shows: the value, the marked values of a multiple mark, "?" if unreadable. */
-fun cellText(c: Cell?): String = when (c?.status) {
-    null, CellStatus.OKUNMADI -> "…"
-    CellStatus.COKLU -> c.alternatives.joinToString("/").ifEmpty { "?" }
-    CellStatus.OKUNAMADI -> "?"
+/** What a cell shows: the value, the marked values of a multiple mark joined by [and] ("2 ve 4"), "?" if unreadable. */
+@Composable
+fun cellText(c: Cell?, and: @Composable (String, String) -> String): String = when (c?.status) {
+    null, CellStatus.OKUNMADI -> GLYPH_PENDING
+    CellStatus.COKLU -> if (c.alternatives.isEmpty()) GLYPH_UNKNOWN else {
+        var s = c.alternatives.first()
+        for (v in c.alternatives.drop(1)) s = and(s, v)
+        s
+    }
+    CellStatus.OKUNAMADI -> GLYPH_UNKNOWN
     else -> c.value.orEmpty()
 }
 
@@ -98,7 +106,7 @@ fun CellDialog(f: FormField, c: Cell?, onSet: (String?) -> Unit, onDismiss: () -
     val title = f.label.ifBlank { f.name }
     val choices = when {
         f.type == FieldType.CHOICE -> f.options
-        f.type == FieldType.LIKERT && f.min != null && f.max != null && f.max - f.min < 20 -> (f.min..f.max).map { it.toString() }
+        f.type == FieldType.LIKERT && f.min != null && f.max != null -> (f.min..f.max).map { it.toString() }
         else -> null
     }
     if (choices != null) {
@@ -119,11 +127,19 @@ fun CellDialog(f: FormField, c: Cell?, onSet: (String?) -> Unit, onDismiss: () -
         return
     }
     var text by remember { mutableStateOf(c?.value.orEmpty()) }
+    val number = f.type != FieldType.TEXT
+    // A number needs digits; "Boş" is the way to leave it blank.
+    val ok = !number || text.trim().toIntOrNull() != null
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Input(text, R.string.tur_metin.takeIf { f.type == FieldType.TEXT } ?: R.string.tur_sayi, { text = it }, number = f.type != FieldType.TEXT) },
-        confirmButton = { TextButton({ onSet(text); onDismiss() }) { Text(stringResource(R.string.tamam)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.iptal)) } },
+        text = { Input(text, if (number) R.string.tur_sayi else R.string.tur_metin, { text = it }, number = number) },
+        confirmButton = { TextButton({ onSet(text); onDismiss() }, enabled = ok) { Text(stringResource(R.string.tamam)) } },
+        dismissButton = {
+            Row {
+                TextButton({ onSet(null); onDismiss() }) { Text(stringResource(R.string.bos_birak)) }
+                TextButton(onDismiss) { Text(stringResource(R.string.iptal)) }
+            }
+        },
     )
 }

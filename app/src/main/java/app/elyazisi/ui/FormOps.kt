@@ -7,6 +7,7 @@ import app.elyazisi.form.FormTemplate
 import app.elyazisi.form.Participant
 import app.elyazisi.form.revalidate
 import app.elyazisi.form.splitIntoParticipants
+import app.elyazisi.form.suspicious
 import app.elyazisi.form.toVarName
 import app.elyazisi.form.uniqueNames
 
@@ -20,11 +21,20 @@ fun FormData.addParticipants(pageIds: List<String>): FormData {
 private fun FormData.update(id: String, f: (Participant) -> Participant) =
     copy(participants = participants.map { if (it.id == id) f(it) else it })
 
-/** The user's value (null = left blank on purpose); a read never overwrites it. */
-fun FormData.setCell(id: String, field: String, value: String?) =
-    update(id) { it.copy(cells = it.cells + (field to Cell(value?.trim()?.takeIf(String::isNotEmpty), CellStatus.KULLANICI))) }
+/**
+ * The user's value (null = left blank on purpose); a read never overwrites it.
+ * Checked like a template change: an out-of-range number keeps its value but stays SUPHELI.
+ */
+fun FormData.setCell(id: String, field: String, value: String?) = update(id) { p ->
+    val cells = p.cells + (field to Cell(value?.trim()?.takeIf(String::isNotEmpty), CellStatus.KULLANICI))
+    val checked = template?.let { revalidate(it, cells)[field] } ?: cells.getValue(field)
+    p.copy(cells = cells + (field to checked))
+}
 
-fun FormData.approve(id: String) = update(id) { it.copy(approved = true) }
+/** "Bu form doğru": the user vouches for every cell, so suspicious ones become theirs (an unread mark stays blank). */
+fun FormData.approve(id: String) = update(id) { p ->
+    p.copy(approved = true, cells = p.cells.mapValues { (_, c) -> if (c.status.suspicious) Cell(c.value, CellStatus.KULLANICI) else c })
+}
 
 fun FormData.removeParticipant(id: String) = copy(participants = participants.filter { it.id != id })
 
@@ -49,15 +59,19 @@ fun FormData.applyRead(id: String, cells: Map<String, Cell>) = update(id) { p ->
 /**
  * Locks [t] with valid, unique names (group items win over fields) and rechecks every value against it, without the API.
  * [renames] maps old names to the names in [t]; those cells move with the field.
+ * [dropped] are old names whose rows were deleted: a field added again under that name starts unread.
  */
-fun FormData.confirmTemplate(t: FormTemplate, renames: Map<String, String> = emptyMap()): FormData {
+fun FormData.confirmTemplate(t: FormTemplate, renames: Map<String, String> = emptyMap(), dropped: Set<String> = emptySet()): FormData {
     val groups = t.groups.map { it.copy(prefix = toVarName(it.prefix)) }
     val taken = groups.flatMap { g -> g.fields().map { it.name } }
     val names = uniqueNames(taken + t.fields.map { toVarName(it.name) }).drop(taken.size)
     val clean = FormTemplate(t.fields.zip(names) { f, n -> f.copy(name = n) }, groups)
     val cleanOf = t.fields.map { it.name }.zip(names).toMap()
     fun target(old: String) = renames[old]?.let { cleanOf[it] ?: toVarName(it) } ?: old
+    // A renamed field may take a deleted field's name: the deleted field's old value must not win.
+    val targets = renames.keys.map(::target).toSet()
     return copy(template = clean, participants = participants.map { p ->
-        p.copy(cells = revalidate(clean, p.cells.mapKeys { target(it.key) }))
+        val kept = p.cells.filterKeys { it !in dropped && (it in renames || it !in targets) }
+        p.copy(cells = revalidate(clean, kept.mapKeys { target(it.key) }))
     })
 }

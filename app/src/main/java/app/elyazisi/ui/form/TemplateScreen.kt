@@ -36,6 +36,7 @@ import app.elyazisi.R
 import app.elyazisi.form.FieldType
 import app.elyazisi.ui.AppViewModel
 import app.elyazisi.ui.GLYPH_DELETE
+import app.elyazisi.ui.GLYPH_DROPDOWN
 import app.elyazisi.ui.GlyphButton
 import app.elyazisi.ui.PrimaryButton
 import app.elyazisi.ui.Screen
@@ -43,6 +44,14 @@ import app.elyazisi.ui.TopBar
 import app.elyazisi.ui.UiState
 import app.elyazisi.ui.cardShape
 import app.elyazisi.ui.theme.LocalPalette
+
+private fun problemText(p: DraftProblem) = when (p) {
+    DraftProblem.EMPTY -> R.string.sablon_bos
+    DraftProblem.NAME -> R.string.sablon_ad
+    DraftProblem.NUMBERS -> R.string.sablon_sayi
+    DraftProblem.NO_OPTIONS -> R.string.sablon_secenek
+    DraftProblem.GROUP_TOO_BIG -> R.string.sablon_buyuk_grup
+}
 
 private fun <T> List<T>.with(i: Int, v: T) = toMutableList().also { it[i] = v }
 private fun <T> List<T>.without(i: Int) = filterIndexed { j, _ -> j != i }
@@ -73,8 +82,8 @@ fun TemplateScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostState
         }
         when {
             source != null -> {
-                if (!draft.valid) Text(stringResource(R.string.sablon_gecersiz), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                PrimaryButton(stringResource(R.string.onayla), { vm.confirmTemplate(draft.toTemplate(), draft.renames()) }, enabled = draft.valid)
+                draft.problem?.let { Text(stringResource(problemText(it)), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                PrimaryButton(stringResource(R.string.onayla), { vm.confirmTemplate(draft.toTemplate(), draft.renames(), draft.dropped()) }, enabled = draft.valid)
             }
             !state.proposing -> PrimaryButton(stringResource(R.string.tekrar_dene), vm::retryProposal)
         }
@@ -86,7 +95,7 @@ private fun Editor(d: TemplateDraft, onChange: (TemplateDraft) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text(stringResource(R.string.demografik_alanlar), style = MaterialTheme.typography.titleMedium) }
         itemsIndexed(d.fields) { i, f ->
-            RowCard(d.fieldOk(f), onDelete = { onChange(d.copy(fields = d.fields.without(i))) }) {
+            RowCard(d.fieldProblem(f) == null, onDelete = { onChange(d.copy(fields = d.fields.without(i))) }) {
                 fun set(n: DraftField) = onChange(d.copy(fields = d.fields.with(i, n)))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Input(f.name, R.string.alan_adi, { set(f.copy(name = it)) }, Modifier.weight(1f))
@@ -106,7 +115,7 @@ private fun Editor(d: TemplateDraft, onChange: (TemplateDraft) -> Unit) {
         item { AddButton(R.string.alan_ekle) { onChange(d.copy(fields = d.fields + DraftField(null, "", "", FieldType.NUMBER))) } }
         item { Text(stringResource(R.string.madde_gruplari), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium) }
         itemsIndexed(d.groups) { i, g ->
-            RowCard(d.groupOk(g), onDelete = { onChange(d.copy(groups = d.groups.without(i))) }) {
+            RowCard(d.groupProblem(g) == null, onDelete = { onChange(d.copy(groups = d.groups.without(i))) }) {
                 fun set(n: DraftGroup) = onChange(d.copy(groups = d.groups.with(i, n)))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Input(g.prefix, R.string.grup_oneki, { set(g.copy(prefix = it)) }, Modifier.weight(1f))
@@ -141,7 +150,7 @@ private fun RowCard(ok: Boolean, onDelete: () -> Unit, content: @Composable () -
 private fun TypePicker(t: FieldType, onPick: (FieldType) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton({ open = true }) { Text(stringResource(typeName(t)) + " ▾") }
+        TextButton({ open = true }) { Text(stringResource(typeName(t)) + GLYPH_DROPDOWN) }
         DropdownMenu(open, { open = false }) {
             FieldType.entries.forEach { e -> DropdownMenuItem({ Text(stringResource(typeName(e))) }, { open = false; onPick(e) }) }
         }

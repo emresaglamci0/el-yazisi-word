@@ -14,9 +14,13 @@ data class DraftField(
 
 data class DraftGroup(val orig: ItemGroup?, val prefix: String, val from: String, val to: String, val min: String, val max: String)
 
-private const val MAX_GROUP = 500
+const val MAX_GROUP = 500
 
-data class TemplateDraft(val fields: List<DraftField>, val groups: List<DraftGroup>) {
+/** Why "Onayla" is off; the first one found is shown. */
+enum class DraftProblem { EMPTY, NAME, NUMBERS, NO_OPTIONS, GROUP_TOO_BIG }
+
+/** [origNames]: every field name of the template being edited, to tell which ones were deleted. */
+data class TemplateDraft(val fields: List<DraftField>, val groups: List<DraftGroup>, val origNames: Set<String> = emptySet()) {
     private fun int(s: String) = s.trim().toIntOrNull()
     private fun optInt(s: String) = s.isBlank() || int(s) != null
     private fun opts(f: DraftField) = f.options.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -32,23 +36,46 @@ data class TemplateDraft(val fields: List<DraftField>, val groups: List<DraftGro
     private val names: List<String> = groups.flatMap(::groupNames) + fields.map { toVarName(it.name) }
     private val dupes = names.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
 
-    fun fieldOk(f: DraftField): Boolean {
-        if (f.name.isBlank() || toVarName(f.name) in dupes) return false
+    fun fieldProblem(f: DraftField): DraftProblem? {
+        if (f.name.isBlank() || toVarName(f.name) in dupes) return DraftProblem.NAME
         val a = int(f.min); val b = int(f.max)
         return when (f.type) {
-            FieldType.CHOICE -> opts(f).isNotEmpty()
-            FieldType.TEXT -> true
-            else -> optInt(f.min) && optInt(f.max) && (a == null || b == null || a <= b)
+            FieldType.CHOICE -> DraftProblem.NO_OPTIONS.takeIf { opts(f).isEmpty() }
+            FieldType.TEXT -> null
+            // An item needs its scale: its cells are filled from a picker of min..max.
+            FieldType.LIKERT -> DraftProblem.NUMBERS.takeUnless { a != null && b != null && a <= b }
+            FieldType.NUMBER -> DraftProblem.NUMBERS.takeUnless { optInt(f.min) && optInt(f.max) && (a == null || b == null || a <= b) }
         }
     }
 
-    fun groupOk(g: DraftGroup): Boolean {
-        val a = int(g.min); val b = int(g.max)
-        val items = groupNames(g)
-        return g.prefix.isNotBlank() && a != null && b != null && a <= b && items.isNotEmpty() && items.none { it in dupes }
+    fun groupProblem(g: DraftGroup): DraftProblem? {
+        val lo = int(g.min); val hi = int(g.max); val a = int(g.from); val b = int(g.to)
+        return when {
+            g.prefix.isBlank() -> DraftProblem.NAME
+            lo == null || hi == null || a == null || b == null || lo > hi || a > b -> DraftProblem.NUMBERS
+            b.toLong() - a + 1 > MAX_GROUP -> DraftProblem.GROUP_TOO_BIG
+            groupNames(g).any { it in dupes } -> DraftProblem.NAME
+            else -> null
+        }
     }
 
-    val valid get() = (fields.isNotEmpty() || groups.isNotEmpty()) && fields.all(::fieldOk) && groups.all(::groupOk)
+    val problem: DraftProblem?
+        get() = if (fields.isEmpty() && groups.isEmpty()) DraftProblem.EMPTY
+        else fields.firstNotNullOfOrNull(::fieldProblem) ?: groups.firstNotNullOfOrNull(::groupProblem)
+
+    val valid get() = problem == null
+
+    /** Original names no row carries on: their old values must not reach a field added again under that name. */
+    fun dropped(): Set<String> {
+        val kept = fields.mapNotNullTo(mutableSetOf()) { it.orig }
+        for (g in groups) {
+            val o = g.orig ?: continue
+            val a = int(g.from) ?: continue
+            val b = int(g.to) ?: continue
+            for (n in maxOf(a, o.from)..minOf(b, o.to)) kept += o.prefix + n
+        }
+        return origNames - kept
+    }
 
     fun toTemplate() = FormTemplate(
         fields.map { f ->
@@ -84,6 +111,7 @@ data class TemplateDraft(val fields: List<DraftField>, val groups: List<DraftGro
                 DraftField(f.name, f.name, f.label, f.type, f.min?.toString().orEmpty(), f.max?.toString().orEmpty(), f.options.joinToString(", "))
             },
             t?.groups.orEmpty().map { g -> DraftGroup(g, g.prefix, "${g.from}", "${g.to}", "${g.min}", "${g.max}") },
+            t?.allFields().orEmpty().map { it.name }.toSet(),
         )
     }
 }

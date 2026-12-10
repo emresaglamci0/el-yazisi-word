@@ -95,9 +95,9 @@ private fun PagesDialog(onDone: (Int) -> Unit, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.kac_sayfa)) },
         text = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                GlyphButton("−", R.string.azalt, { n-- }, enabled = n > 1)
+                GlyphButton(GLYPH_MINUS, R.string.azalt, { n-- }, enabled = n > 1)
                 Text("$n", Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                GlyphButton("+", R.string.artir, { n++ }, enabled = n < 10)
+                GlyphButton(GLYPH_PLUS, R.string.artir, { n++ }, enabled = n < 10)
             }
         },
         confirmButton = { TextButton({ onDone(n) }) { Text(stringResource(R.string.tamam)) } },

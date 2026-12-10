@@ -116,7 +116,7 @@ private fun FieldCell(f: FormField, c: Cell?, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = cardShape(), color = bg, border = BorderStroke(1.dp, Color(LocalPalette.current.border))) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             Text(f.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(cellText(c), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(cellText(c) { a, b -> stringResource(R.string.coklu_isaret, a, b) }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
