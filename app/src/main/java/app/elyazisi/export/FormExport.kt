@@ -21,8 +21,10 @@ object FormExport {
                 if (f.type == FieldType.TEXT) v else v?.toIntOrNull()
             }
             val bad = fields.filter { p.cells[it.name]?.status?.suspicious == true }
+            val unread = fields.filter { p.cells[it.name]?.status == CellStatus.OKUNMADI }
             val kontrol = when {
                 p.incompletePages -> "eksik sayfa"
+                !p.read || p.cells.values.any { it.status == CellStatus.OKUNMADI } -> "okunmadı"
                 bad.isNotEmpty() -> "şüpheli var"
                 p.approved -> "onaylı"
                 else -> "bakılmadı"
@@ -31,8 +33,9 @@ object FormExport {
             for (f in bad) supheli += listOf(p.id, f.name, when (p.cells.getValue(f.name).status) {
                 CellStatus.COKLU -> "çoklu işaret"
                 CellStatus.OKUNAMADI -> "okunamadı"
-                else -> "aralık dışı"
+                else -> if (f.type == FieldType.NUMBER) "aralık dışı" else "geçersiz"
             })
+            for (f in unread) supheli += listOf(p.id, f.name, "okunmadı")
         }
         val sozluk = mutableListOf<List<Any?>>(listOf("degisken", "soru_metni", "tur", "aralik_veya_kodlar"))
         for (f in fields) sozluk += listOf(f.name, f.label, when (f.type) {

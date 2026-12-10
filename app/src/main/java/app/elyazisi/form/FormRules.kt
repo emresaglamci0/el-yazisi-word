@@ -42,9 +42,9 @@ private fun check(f: FormField, value: String?): Cell {
 }
 
 fun validate(template: FormTemplate, raw: List<RawCell>): Map<String, Cell> {
-    val byName = raw.associateBy { it.name }
+    val byName = raw.groupBy { it.name }.mapValues { (_, l) -> l.singleOrNull() ?: l.distinct().singleOrNull() }
     return template.allFields().associate { f ->
-        val r = byName[f.name]
+        val r = byName[f.name] // null: missing, or the same name returned with conflicting values
         f.name to when {
             r == null -> Cell(null, CellStatus.OKUNAMADI)
             r.status == "bos" -> Cell(null, CellStatus.BOS)

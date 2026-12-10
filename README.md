@@ -23,13 +23,13 @@ Kâğıda el yazısıyla yazılmış metni telefonla tarayıp birkaç dokunuşla
 - 🔍 **Düzeltme:** Sayfanın fotoğrafı ile okunan metin aynı ekranda görünür, metni elle düzeltebilirsiniz.
 - 📄 **Dışa aktarma:** Word ve PDF dosyaları Times New Roman 14 punto olarak oluşturulur, İndirilenler klasörüne kaydedilir ya da paylaşılır.
 - 🗂️ **Projeler:** Birden fazla projeyle çalışabilirsiniz. Projeler telefonda son değişiklikten itibaren 7 gün saklanır, istenirse bu süre 30 güne kadar uzatılır. Silinmeden bir gün önce bildirim gelir.
-- 📊 **Araştırmacı modu:** Ayarlar'dan açılır. Kâğıt anket ve ölçek formlarını tarayıp SPSS ya da R'a hazır Excel ve CSV dosyasına çevirir. Şüpheli cevaplar kontrol için işaretlenir.
+- 📊 **Araştırmacı modu:** Ayarlar'dan açılır. Kâğıt anket ve ölçek formlarını tarayıp SPSS ya da R'da açılabilen Excel ve CSV dosyasına çevirir. Şüpheli cevaplar kontrol için işaretlenir.
 - 🎨 **Üç tema:** Açık, Koyu ve Akademik.
 - 💸 **Ücretsiz:** Her kullanıcı kendi ücretsiz Gemini kotasını kullanır. Anahtar, Google ile giriş yapıldığında otomatik alınır.
 
 ## Daha fazla sayfa için
 
-Ücretsiz kota günde yaklaşık 500 sayfa kadardır. Bu rakam resmî değil, tahmindir; güncel limiti aistudio.google.com/rate-limit adresinden görebilirsiniz. Günlük kota yaklaşık 11:00'de (Türkiye saati) yenilenir.
+Ücretsiz kota tahminen günde yaklaşık 500 sayfa kadardır. Bu rakam resmî değil, tahmindir; güncel limiti [AI Studio](https://aistudio.google.com/rate-limit) sayfasından görebilirsiniz. Günlük kota tahminen yaklaşık 11:00'de (kış saati; yaz saatinde 10:00) yenilenir.
 
 Daha fazlası gerekirse:
 

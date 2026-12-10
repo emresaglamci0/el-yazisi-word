@@ -37,13 +37,13 @@ class FormOpsTest {
 
     @Test fun approveClearsSuspicion() {
         val f = form(
-            "a" to Cell(null, CellStatus.COKLU, listOf("2", "4")), "b" to Cell("150", CellStatus.SUPHELI), "c" to ok("5"),
+            "a" to Cell(null, CellStatus.COKLU, listOf("2", "4")), "b" to Cell("50", CellStatus.SUPHELI), "c" to ok("5"),
             t = FormTemplate(listOf(num("a"), num("b"), num("c"))),
         )
         val p = f.approve("K001").participants[0]
         assertFalse(p.cells.values.any { it.status.suspicious })
         assertEquals(Cell(null, CellStatus.KULLANICI), p.cells["a"])
-        assertEquals(Cell("150", CellStatus.KULLANICI), p.cells["b"])
+        assertEquals(Cell("50", CellStatus.KULLANICI), p.cells["b"])
         assertEquals(ok("5"), p.cells["c"])
     }
 
@@ -52,5 +52,12 @@ class FormOpsTest {
         assertEquals(Cell("150", CellStatus.SUPHELI), f.setCell("K001", "yas", "150").participants[0].cells["yas"])
         assertEquals(Cell("30", CellStatus.KULLANICI), f.setCell("K001", "yas", " 30 ").participants[0].cells["yas"])
         assertEquals(Cell(null, CellStatus.KULLANICI), f.setCell("K001", "yas", null).participants[0].cells["yas"])
+    }
+
+    @Test fun approveKeepsInvalidItemSuspicious() {
+        val t = FormTemplate(listOf(FormField("m1", type = FieldType.LIKERT, min = 1, max = 5)))
+        val c = form("m1" to Cell("6", CellStatus.SUPHELI), t = t).approve("K001").participants[0].cells.getValue("m1")
+        assertEquals(CellStatus.SUPHELI, c.status)
+        assertEquals(null, app.elyazisi.form.exportValue(t.fields[0], c))
     }
 }

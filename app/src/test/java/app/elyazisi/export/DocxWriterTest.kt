@@ -68,6 +68,7 @@ class DocxWriterTest {
         while (true) { val e = zin.nextEntry ?: break; m[e.name] = zin.readBytes().toString(Charsets.UTF_8) }
         val doc = m.getValue("word/document.xml")
         assertTrue(doc.contains("<w:tbl>"))
+        assertTrue(doc.contains("</w:tblPr><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid>"))
         assertEquals(3, Regex("<w:tr>").findAll(doc).count())
         assertEquals(6, Regex("<w:tc>").findAll(doc).count())
         assertTrue(doc.contains("Ş &amp; b"))

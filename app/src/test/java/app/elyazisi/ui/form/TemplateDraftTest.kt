@@ -35,7 +35,7 @@ class TemplateDraftTest {
         val d = TemplateDraft.of(t)
         assertFalse(d.copy(fields = d.fields + DraftField(null, "Yaş", "", FieldType.TEXT)).valid) // same name after conversion
         assertFalse(d.copy(fields = listOf(d.fields[0].copy(min = "50", max = "5"))).valid)
-        assertFalse(d.copy(fields = listOf(d.fields[1].copy(options = " , "))).valid)
+        assertFalse(d.copy(fields = listOf(d.fields[1].copy(options = " \n "))).valid)
         assertFalse(d.copy(groups = listOf(d.groups[0].copy(to = "x"))).valid)
         assertFalse(d.copy(fields = d.fields + DraftField(null, "m2", "", FieldType.TEXT)).valid) // clashes with a group item
         assertFalse(TemplateDraft(emptyList(), emptyList()).valid)
@@ -56,5 +56,11 @@ class TemplateDraftTest {
         // yas deleted, then added back as a new row; the group loses item 1.
         val e = d.copy(fields = d.fields.drop(1) + DraftField(null, "yas", "", FieldType.NUMBER), groups = listOf(d.groups[0].copy(from = "2")))
         assertEquals(setOf("yas", "m1"), e.dropped())
+    }
+
+    @Test fun optionsAreOnePerLineAndKeepCommas() {
+        val d = TemplateDraft.of(t)
+        val f = d.fields[1].copy(options = "Evet, kesinlikle\nHayır")
+        assertEquals(listOf("Evet, kesinlikle", "Hayır"), d.copy(fields = listOf(f)).toTemplate().fields[0].options)
     }
 }

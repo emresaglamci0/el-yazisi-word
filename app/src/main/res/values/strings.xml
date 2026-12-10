@@ -121,14 +121,14 @@
     <string name="tur_metin">Metin</string>
     <string name="en_az">En az</string>
     <string name="en_cok">En çok</string>
-    <string name="secenekler_virgul">Seçenekler (virgülle)</string>
+    <string name="secenekler_satir">Seçenekler (her satıra bir tane)</string>
     <string name="grup_oneki">Ön ek</string>
     <string name="ilk_madde">İlk no</string>
     <string name="son_madde">Son no</string>
     <string name="sablon_bos">En az bir alan ya da madde grubu ekle.</string>
     <string name="sablon_ad">Kırmızı satırda ad boş ya da başka bir satırla aynı.</string>
     <string name="sablon_sayi">Kırmızı satırda sayılar eksik ya da en az, en çoktan büyük.</string>
-    <string name="sablon_secenek">Seçenek alanına seçenekleri virgülle ayırarak yaz.</string>
+    <string name="sablon_secenek">Seçenek alanına seçenekleri her satıra bir tane yaz.</string>
     <string name="sablon_buyuk_grup">Bir madde grubu en fazla 500 madde olabilir.</string>
     <string name="coklu_isaret">%1$s ve %2$s</string>
     <string name="onayli">Onaylı</string>

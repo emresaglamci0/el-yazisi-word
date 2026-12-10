@@ -12,4 +12,8 @@ class VarNamesTest {
         assertEquals("v", toVarName("???"))
         assertEquals(listOf("yas", "yas_2", "m1", "m1_2"), uniqueNames(listOf("yas", "yas", "m1", "m1")))
     }
+
+    @Test fun circumflexLettersMapped() {
+        assertEquals("kagit_no", toVarName("Kâğıt no"))
+    }
 }

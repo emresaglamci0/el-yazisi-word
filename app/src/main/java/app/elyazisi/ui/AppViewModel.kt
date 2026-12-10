@@ -342,7 +342,6 @@ class AppViewModel(
     fun readMissingFields() = forms.readMissingFields()
     fun setCell(participantId: String, field: String, value: String?) = forms.setCell(participantId, field, value)
     fun approve(participantId: String) = forms.approve(participantId)
-    fun notePrivacy() = forms.notePrivacy()
     fun openParticipant(id: String) = _state.update { it.copy(editingParticipantId = id, screen = Screen.PARTICIPANT) }
     fun deleteParticipant(participantId: String) = forms.deleteParticipant(participantId)
 

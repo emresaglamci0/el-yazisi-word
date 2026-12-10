@@ -7,7 +7,7 @@ Son güncelleme: 10 Aralık 2026
 ## Hangi veriler işlenir?
 
 - **Taranan sayfa görüntüleri:** Yazıyı okumak için Google Gemini API'ye gönderilir. Gönderim, kullanıcının kendi Gemini API anahtarıyla yapılır. Google bu verileri [Gemini API kullanım koşullarına](https://ai.google.dev/gemini-api/terms) göre işler. Ücretsiz kullanımda Google bu verileri ürünlerini geliştirmek için kullanabilir.
-- **Araştırmacı modunda form görüntüleri:** Anket ve ölçek formlarının görüntüleri (kişisel veri içerebilir) aynı şekilde Google Gemini API'ye gönderilir. Taramadan önce isim ve numaraların kapatılması önerilir.
+- **Araştırmacı modunda form görüntüleri:** Anket ve ölçek formlarının görüntüleri (kişisel veri içerebilir) aynı şekilde Google Gemini API'ye gönderilir. İsim ve numaraları taramadan önce kapatmanız önerilir.
 - **Google hesabı izni:** "Google ile giriş" yapıldığında uygulama, kullanıcının kendi Google hesabında bir proje oluşturur ve buna bağlı bir Gemini API anahtarı üretir. Bu izin yalnızca bu iş için kullanılır.
 - **API anahtarı:** Yalnızca kullanıcının telefonunda, şifreli olarak saklanır.
 - **Projeler (görüntüler ve metinler):** Yalnızca telefonda saklanır. Son değişiklikten 7 gün sonra (uzatıldıysa en fazla 30 gün sonra) otomatik olarak silinir.

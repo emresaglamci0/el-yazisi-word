@@ -184,4 +184,11 @@ class FormRulesTest {
         val f = FormField("t", type = FieldType.TEXT)
         assertEquals("a b", validate(tpl(f), listOf(ok("t", "a" + 0xA0.toChar() + 0xA0.toChar() + "b")))["t"]!!.value)
     }
+
+    @Test
+    fun duplicateConflictingNamesUnreadable() {
+        val t = tpl(likert("m1"))
+        assertEquals(CellStatus.OKUNAMADI, validate(t, listOf(ok("m1", "2"), ok("m1", "3")))["m1"]!!.status)
+        assertEquals(Cell("2", CellStatus.OK), validate(t, listOf(ok("m1", "2"), ok("m1", "2")))["m1"])
+    }
 }

@@ -102,7 +102,7 @@ fun FormReviewScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostSta
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         MainAction(state, p, form, busy, vm) { kind ->
-            if (form.participants.any { !it.approved || it.bad() > 0 }) warnExport = kind else onExport(kind)
+            if (form.missing().isNotEmpty() || form.participants.any { !it.approved || it.bad() > 0 }) warnExport = kind else onExport(kind)
         }
         RetentionRow(p, now, vm)
     }

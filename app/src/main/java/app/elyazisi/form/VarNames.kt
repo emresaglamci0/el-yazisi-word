@@ -1,6 +1,7 @@
 package app.elyazisi.form
 
 private val trMap = mapOf('ç' to 'c', 'ğ' to 'g', 'ı' to 'i', 'İ' to 'i', 'ö' to 'o', 'ş' to 's', 'ü' to 'u',
+    'â' to 'a', 'î' to 'i', 'û' to 'u', 'Â' to 'a', 'Î' to 'i', 'Û' to 'u',
     'Ç' to 'c', 'Ğ' to 'g', 'Ö' to 'o', 'Ş' to 's', 'Ü' to 'u')
 
 fun toVarName(raw: String): String {

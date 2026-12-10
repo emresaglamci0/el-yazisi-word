@@ -69,6 +69,24 @@ class FormExportTest {
             p("K004", emptyMap(), approved = true, inc = true),
             p("K005", emptyMap(), approved = false),
         ))
-        assertEquals(listOf("onaylı", "şüpheli var", "bakılmadı", "eksik sayfa", "bakılmadı"), t.getValue("Veri").drop(1).map { it.last() })
+        assertEquals(listOf("onaylı", "şüpheli var", "okunmadı", "eksik sayfa", "bakılmadı"), t.getValue("Veri").drop(1).map { it.last() })
+    }
+
+    @Test fun kontrolUnreadWins() {
+        val t = FormExport.tables(form(
+            p("K001", mapOf("yas" to cell("150", CellStatus.SUPHELI)), approved = true, read = false),
+            p("K002", mapOf("yas" to cell(null, CellStatus.OKUNMADI)), approved = true),
+        ))
+        assertEquals(listOf("okunmadı", "okunmadı"), t.getValue("Veri").drop(1).map { it.last() })
+    }
+
+    @Test fun unreadCellsListed() {
+        val t = FormExport.tables(form(p("K001", mapOf("yas" to cell(null, CellStatus.OKUNMADI)))))
+        assertEquals(listOf<Any?>("K001", "yas", "okunmadı"), t.getValue("Şüpheliler")[1])
+    }
+
+    @Test fun nonNumberSupheliIsGecersiz() {
+        val t = FormExport.tables(form(p("K001", mapOf("cinsiyet" to cell("x", CellStatus.SUPHELI)))))
+        assertEquals(listOf<Any?>("K001", "cinsiyet", "geçersiz"), t.getValue("Şüpheliler")[1])
     }
 }

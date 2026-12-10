@@ -23,7 +23,7 @@ enum class DraftProblem { EMPTY, NAME, NUMBERS, NO_OPTIONS, GROUP_TOO_BIG }
 data class TemplateDraft(val fields: List<DraftField>, val groups: List<DraftGroup>, val origNames: Set<String> = emptySet()) {
     private fun int(s: String) = s.trim().toIntOrNull()
     private fun optInt(s: String) = s.isBlank() || int(s) != null
-    private fun opts(f: DraftField) = f.options.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    private fun opts(f: DraftField) = f.options.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
     private fun ranged(t: FieldType) = t == FieldType.LIKERT || t == FieldType.NUMBER
 
     private fun groupNames(g: DraftGroup): List<String> {
@@ -108,7 +108,7 @@ data class TemplateDraft(val fields: List<DraftField>, val groups: List<DraftGro
     companion object {
         fun of(t: FormTemplate?) = TemplateDraft(
             t?.fields.orEmpty().map { f ->
-                DraftField(f.name, f.name, f.label, f.type, f.min?.toString().orEmpty(), f.max?.toString().orEmpty(), f.options.joinToString(", "))
+                DraftField(f.name, f.name, f.label, f.type, f.min?.toString().orEmpty(), f.max?.toString().orEmpty(), f.options.joinToString("\n"))
             },
             t?.groups.orEmpty().map { g -> DraftGroup(g, g.prefix, "${g.from}", "${g.to}", "${g.min}", "${g.max}") },
             t?.allFields().orEmpty().map { it.name }.toSet(),

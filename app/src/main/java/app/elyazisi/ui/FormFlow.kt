@@ -52,7 +52,6 @@ internal class FormFlow(
 
     fun approve(participantId: String) = changeForm { it.approve(participantId) }
 
-    fun notePrivacy() = changeForm { it.copy(privacyNoted = true) }
 
     /** Numbers are never given again; the participant's page images go once project.json no longer lists them. */
     fun deleteParticipant(participantId: String) {

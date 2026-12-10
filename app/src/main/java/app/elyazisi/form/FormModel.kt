@@ -65,7 +65,6 @@ data class FormData(
     val template: FormTemplate? = null,
     val participants: List<Participant> = emptyList(),
     val nextNumber: Int = 1,
-    val privacyNoted: Boolean = false,
 )
 
 /** Gemini'den gelen ham hücre; status: ok|bos|coklu|okunamadi. */

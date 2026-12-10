@@ -63,7 +63,9 @@ object DocxWriter {
         val b = StringBuilder("<w:tbl><w:tblPr><w:tblBorders>")
         for (side in listOf("top", "left", "bottom", "right", "insideH", "insideV"))
             b.append("<w:$side w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/>")
-        b.append("</w:tblBorders></w:tblPr>")
+        b.append("</w:tblBorders></w:tblPr><w:tblGrid>")
+        repeat(rows.maxOfOrNull { it.size } ?: 0) { b.append("<w:gridCol/>") }
+        b.append("</w:tblGrid>")
         for (row in rows) {
             b.append("<w:tr>")
             for (c in row) b.append("<w:tc><w:p><w:r><w:t xml:space=\"preserve\">").append(esc(c)).append("</w:t></w:r></w:p></w:tc>")

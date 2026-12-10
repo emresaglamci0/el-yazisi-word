@@ -95,7 +95,7 @@ fun ParticipantScreen(state: UiState, vm: AppViewModel, snackbar: SnackbarHostSt
             PrimaryButton(stringResource(R.string.bu_form_dogru), {
                 vm.approve(part.id)
                 list.getOrNull(i + 1)?.let { vm.openParticipant(it.id) } ?: vm.show(Screen.FORM_REVIEW)
-            }, Modifier.weight(1f))
+            }, Modifier.weight(1f), enabled = part.read)
         }
     }
 

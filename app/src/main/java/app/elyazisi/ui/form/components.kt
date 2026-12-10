@@ -57,9 +57,9 @@ fun typeName(t: FieldType) = when (t) {
 
 /** One-line text input with a label; [number] limits it to whole numbers. */
 @Composable
-fun Input(value: String, @StringRes label: Int, onChange: (String) -> Unit, modifier: Modifier = Modifier, number: Boolean = false) {
+fun Input(value: String, @StringRes label: Int, onChange: (String) -> Unit, modifier: Modifier = Modifier, number: Boolean = false, multiline: Boolean = false) {
     OutlinedTextField(
-        value, { if (!number || INT_INPUT.matches(it)) onChange(it) }, modifier, singleLine = true,
+        value, { if (!number || INT_INPUT.matches(it)) onChange(it) }, modifier, singleLine = !multiline,
         label = { Text(stringResource(label)) },
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
     )

@@ -33,7 +33,9 @@ fun FormData.setCell(id: String, field: String, value: String?) = update(id) { p
 
 /** "Bu form doğru": the user vouches for every cell, so suspicious ones become theirs (an unread mark stays blank). */
 fun FormData.approve(id: String) = update(id) { p ->
-    p.copy(approved = true, cells = p.cells.mapValues { (_, c) -> if (c.status.suspicious) Cell(c.value, CellStatus.KULLANICI) else c })
+    val vouched = p.cells.mapValues { (_, c) -> if (c.status.suspicious) Cell(c.value, CellStatus.KULLANICI) else c }
+    // Rechecked: an invalid item/choice value or out-of-range number stays SUPHELI, never exported as valid.
+    p.copy(approved = true, cells = template?.let { revalidate(it, vouched) } ?: vouched)
 }
 
 fun FormData.removeParticipant(id: String) = copy(participants = participants.filter { it.id != id })

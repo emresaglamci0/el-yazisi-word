@@ -103,7 +103,7 @@ private fun Editor(d: TemplateDraft, onChange: (TemplateDraft) -> Unit) {
                 }
                 Input(f.label, R.string.soru_metni, { set(f.copy(label = it)) }, Modifier.fillMaxWidth())
                 when (f.type) {
-                    FieldType.CHOICE -> Input(f.options, R.string.secenekler_virgul, { set(f.copy(options = it)) }, Modifier.fillMaxWidth())
+                    FieldType.CHOICE -> Input(f.options, R.string.secenekler_satir, { set(f.copy(options = it)) }, Modifier.fillMaxWidth(), multiline = true)
                     FieldType.TEXT -> {}
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Input(f.min, R.string.en_az, { set(f.copy(min = it)) }, Modifier.weight(1f), number = true)
