@@ -6,15 +6,17 @@ private val TR = Locale("tr")
 private val INT = Regex("^-?[0-9]+$")
 
 fun splitIntoParticipants(pageIds: List<String>, pagesPerForm: Int, startNumber: Int): List<Participant> =
-    pageIds.chunked(pagesPerForm).mapIndexed { i, ids ->
-        Participant("K%03d".format(startNumber + i), ids, incompletePages = ids.size < pagesPerForm)
+    pageIds.also { require(pagesPerForm >= 1) { "pagesPerForm en az 1 olmali: $pagesPerForm" } }
+        .chunked(pagesPerForm).mapIndexed { i, ids ->
+        Participant("K%03d".format(Locale.ROOT, startNumber + i), ids, incompletePages = ids.size < pagesPerForm)
     }
 
 private fun asInt(s: String): Int? = s.trim().takeIf { INT.matches(it) }?.toIntOrNull()
 
 private fun matchOption(f: FormField, v: String): String? {
     val k = v.trim().lowercase(TR)
-    return f.options.firstOrNull { it.trim().lowercase(TR) == k }
+    if (k.isEmpty()) return null
+    return f.options.firstOrNull { it.isNotBlank() && it.trim().lowercase(TR) == k }
 }
 
 /** Değeri türe göre denetler; geçersizse OKUNAMADI. */
@@ -33,7 +35,7 @@ private fun check(f: FormField, value: String?): Cell {
         }
         FieldType.CHOICE -> matchOption(f, value)?.let { Cell(it, CellStatus.OK) } ?: bad
         FieldType.TEXT -> {
-            val t = value.replace(Regex("[ \t\r\n]+"), " ").trim()
+            val t = value.replace(Regex("[\\s ]+"), " ").trim()
             if (t.isEmpty()) Cell(null, CellStatus.BOS) else Cell(t, CellStatus.OK)
         }
     }
@@ -61,9 +63,13 @@ fun revalidate(template: FormTemplate, cells: Map<String, Cell>): Map<String, Ce
             c.status == CellStatus.OK || c.status == CellStatus.KULLANICI || c.status == CellStatus.SUPHELI -> {
                 val r = check(f, c.value)
                 when {
-                    r.status == CellStatus.OKUNAMADI ->
-                        if (c.status == CellStatus.KULLANICI) c.copy(status = CellStatus.SUPHELI)
-                        else Cell(null, CellStatus.OKUNAMADI)
+                    // kullanici bos birakti: oldugu gibi kalir
+                    c.status == CellStatus.KULLANICI && c.value == null -> c
+                    r.status == CellStatus.OKUNAMADI -> when {
+                        c.status == CellStatus.OK -> Cell(null, CellStatus.OKUNAMADI)
+                        c.value != null -> c.copy(status = CellStatus.SUPHELI) // KULLANICI/SUPHELI: deger korunur
+                        else -> Cell(null, CellStatus.OKUNAMADI)
+                    }
                     c.status == CellStatus.KULLANICI && r.status == CellStatus.OK -> c.copy(value = r.value)
                     else -> r
                 }

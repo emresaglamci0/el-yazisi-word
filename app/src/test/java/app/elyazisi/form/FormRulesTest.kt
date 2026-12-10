@@ -144,4 +144,36 @@ class FormRulesTest {
         assertEquals("x", t.allFields()[1].label)
         assertEquals("", t.allFields()[2].label)
     }
+
+    @Test
+    fun revalidateKeepsUserBlank() {
+        val c = Cell(null, CellStatus.KULLANICI)
+        assertEquals(c, revalidate(tpl(likert()), mapOf("m1" to c))["m1"])
+    }
+
+    @Test
+    fun revalidateTwiceKeepsUserValue() {
+        val t = tpl(likert(max = 5))
+        val once = revalidate(t, mapOf("m1" to Cell("6", CellStatus.KULLANICI)))
+        val twice = revalidate(t, once)
+        assertEquals(Cell("6", CellStatus.SUPHELI), once["m1"])
+        assertEquals(once, twice)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun requiresPositivePagesPerForm() {
+        splitIntoParticipants(listOf("a"), 0, 1)
+    }
+
+    @Test
+    fun blankChoiceNeverMatches() {
+        val f = FormField("c", type = FieldType.CHOICE, options = listOf("", "A"))
+        assertEquals(CellStatus.OKUNAMADI, validate(tpl(f), listOf(ok("c", "  ")))["c"]!!.status)
+    }
+
+    @Test
+    fun textCollapsesNbsp() {
+        val f = FormField("t", type = FieldType.TEXT)
+        assertEquals("a b", validate(tpl(f), listOf(ok("t", "a" + 0xA0.toChar() + 0xA0.toChar() + "b")))["t"]!!.value)
+    }
 }
