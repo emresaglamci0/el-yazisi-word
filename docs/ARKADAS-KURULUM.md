@@ -8,7 +8,7 @@ Sana bir uygulama dosyası (elyazisi.apk) gönderildi. Telefonuna şöyle kurars
 2. Telefon "Bu kaynaktan yüklemeye izin ver" diye sorarsa: **İzin ver**'e dokun, geri dön.
 3. **Yükle**'ye dokun. Play Protect uyarı verirse **Yine de yükle**'ye dokun. Bitince **Aç**'a dokun.
 4. **Google ile giriş yap**'a dokun.
-5. Sana verilen Google hesabını seç (e-postanı eklediğim hesabı seç).
+5. Google hesabını seç.
 6. "Google bu uygulamayı doğrulamadı" uyarısı çıkarsa: önce **Gelişmiş**'e (Advanced), sonra **Devam**'a (Continue) dokun.
 7. İstenen izinlere **İzin ver** de.
 8. Yaklaşık 20 saniye bekle. Uygulama kendini hazırlıyor.
@@ -18,6 +18,6 @@ Not: Uygulama artık birden çok projeyi saklar. Her proje, son değişikliğind
 
 ## Sorun olursa
 
-- Giriş olmuyorsa: e-postamı eklememişimdir. Bana e-postanı yaz, ekleyeyim.
+- Giriş olmuyorsa: internet bağlantını kontrol edip tekrar dene.
 - "Günlük limit doldu" gibi bir şey çıkarsa: yarın tekrar dene.
 - Başka bir hata olursa: **Başka yolla dene**'ye dokun ve ekrandaki adımları izle.
