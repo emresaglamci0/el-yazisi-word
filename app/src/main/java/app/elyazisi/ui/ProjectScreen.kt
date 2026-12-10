@@ -126,6 +126,7 @@ private fun MainAction(state: UiState, p: Project, busy: Boolean, vm: AppViewMod
             busy -> {
                 val (i, n) = state.progress ?: (0 to 0)
                 Text(stringResource(R.string.okunuyor, i, n), style = MaterialTheme.typography.bodyMedium)
+                if (state.waiting) Text(stringResource(R.string.kisa_bekleme), style = MaterialTheme.typography.bodyMedium)
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             p.id in state.queued -> Text(stringResource(R.string.sirada), style = MaterialTheme.typography.bodyMedium)

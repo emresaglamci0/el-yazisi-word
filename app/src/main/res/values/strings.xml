@@ -6,9 +6,10 @@
     <string name="gizlilik">Sayfaların okunmak için Google Gemini\'ye gönderilir. Ücretsiz kullanımda Google bu verileri ürünlerini geliştirmek için kullanabilir.</string>
     <string name="preparing">Hazırlanıyor… (yaklaşık 20 sn)</string>
     <string name="okunuyor">%1$d/%2$d okunuyor…</string>
+    <string name="kisa_bekleme">Kısa bir bekleme… (ücretsiz dakikalık sınır)</string>
 
     <string name="msg_no_internet">İnternet bağlantısı yok. Sayfaların kaydedildi, bağlanınca tekrar dene.</string>
-    <string name="msg_quota">Bugünkü ücretsiz hakkın doldu. Yarın sıfırlanır. Okunan sayfalar kaydedildi.</string>
+    <string name="msg_quota">Bugünkü ücretsiz hakkın doldu. Yaklaşık 11:00\'de yenilenir. Okunanlar kaydedildi.</string>
     <string name="msg_not_test_user">Bu hesap henüz eklenmemiş. Uygulamayı gönderen kişiden e-postanı eklemesini iste.</string>
     <string name="msg_auth_cancelled">Giriş tamamlanmadı. Tekrar dene.</string>
     <string name="msg_setup_failed">Otomatik kurulum olmadı. \"Başka yolla dene\"ye bas.</string>

@@ -327,7 +327,7 @@ class AppViewModelTest {
         assertNull(vm.state.value.open)
         assertTrue(vm.state.value.projects.isEmpty())
         assertEquals(Screen.PROJECTS, vm.state.value.screen)
-        assertEquals(listOf(1), reader.calls)
+        assertEquals(listOf(1, 2), reader.calls) // fast mode starts both pages; the delete cancels both
     }
 
     @Test fun readQueueRunsSecondProjectAfterFirst() = runTest {

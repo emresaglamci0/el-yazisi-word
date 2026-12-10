@@ -49,6 +49,11 @@ class GeminiPageReaderTest {
         assertEquals(ReadError.QuotaExceeded, readError(FakeHttp().on("POST", url, 429, "{}")))
     }
 
+    @Test fun maps429PerMinuteToRateLimited() = runTest {
+        assertEquals(ReadError.RateLimited(17_000), readError(FakeHttp().on("POST", url, 429,
+            """{"error":{"details":[{"violations":[{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},{"retryDelay": "17s"}]}}""")))
+    }
+
     @Test fun mapsInvalidKey() = runTest {
         assertEquals(ReadError.InvalidKey, readError(FakeHttp().on("POST", url, 400, """{"error":{"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}""")))
         assertEquals(ReadError.InvalidKey, readError(FakeHttp().on("POST", url, 403, """{"error":{"status":"PERMISSION_DENIED"}}""")))

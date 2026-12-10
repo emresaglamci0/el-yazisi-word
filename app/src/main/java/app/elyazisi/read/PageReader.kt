@@ -8,6 +8,9 @@ interface PageReader {
 
 sealed class ReadError : Exception() {
     data object NoInternet : ReadError()
+    /** Per-minute free-tier limit: wait and retry. */
+    data class RateLimited(val retryAfterMs: Long) : ReadError()
+    /** Per-day free-tier limit: stop until tomorrow. */
     data object QuotaExceeded : ReadError()
     data object InvalidKey : ReadError()
     data class Failed(val detail: String) : ReadError()

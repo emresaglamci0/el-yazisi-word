@@ -53,7 +53,7 @@ class GeminiPageReader(
         }
         val invalid = r.body.contains("API_KEY_INVALID") || r.body.contains("PERMISSION_DENIED")
         when {
-            r.code == 429 -> throw ReadError.QuotaExceeded
+            r.code == 429 -> throw classify429(r.body)
             (r.code == 400 || r.code == 403) && invalid -> throw ReadError.InvalidKey
             r.code != 200 -> throw ReadError.Failed("HTTP ${r.code}: ${r.body.take(300)}")
         }

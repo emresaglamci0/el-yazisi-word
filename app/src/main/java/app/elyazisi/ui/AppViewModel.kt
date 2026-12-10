@@ -49,8 +49,10 @@ data class UiState(
     /** The project being read now; [queued] wait their turn. */
     val readingProjectId: String? = null,
     val queued: List<String> = emptyList(),
-    /** (current, total) of [readingProjectId]'s batch. */
+    /** (finished, total) of [readingProjectId]'s batch. */
     val progress: Pair<Int, Int>? = null,
+    /** Waiting out Gemini's per-minute limit. */
+    val waiting: Boolean = false,
     val settingUp: Boolean = false,
     val highlightFallback: Boolean = false,
     val message: Msg? = null,
@@ -73,7 +75,7 @@ class AppViewModel(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val saveLock = Mutex()
-    private var readJob: Job? = null
+    private val queue = ReadQueue(viewModelScope, io, now).also { it.onStop = ::stop }
     /** False until startup succeeds: never write over projects we could not read. */
     private var loaded = false
 
@@ -89,6 +91,14 @@ class AppViewModel(
             _state.update { it.copy(projects = list, message = if (store.recoveredFromCorrupt) Msg.RECOVERED else it.message) }
         } catch (e: IOException) {
             _state.update { it.copy(message = Msg.LOAD_FAILED) }
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            queue.state.collect { q ->
+                _state.update { it.copy(readingProjectId = q.readingProjectId, queued = q.queued, progress = q.progress, waiting = q.waiting) }
+            }
         }
     }
 
@@ -148,8 +158,7 @@ class AppViewModel(
 
     /** Forgets the key; projects stay on the phone. A read in flight fails on the missing key and stops. */
     fun signOut() {
-        readJob?.cancel()
-        _state.update { it.copy(queued = emptyList(), readingProjectId = null, progress = null) }
+        queue.cancelAll()
         viewModelScope.launch {
             withContext(io) { keys.clear() }
             _state.update { it.copy(screen = Screen.SETUP, message = null) }
@@ -270,63 +279,63 @@ class AppViewModel(
     fun retry(pageId: String) { _state.value.open?.id?.let { enqueue(it, pageId) } }
 
     private fun enqueue(pid: String, only: String?) {
-        val s = _state.value
-        if (!loaded || pid == s.readingProjectId || pid in s.queued) return
-        _state.update { it.copy(queued = it.queued + pid) }
-        if (s.readingProjectId == null) pump(only)
+        if (!loaded) return
+        // While another project is read, a retry queues all of this project's unread pages.
+        val ids = only?.takeIf { queue.state.value.readingProjectId == null }?.let { listOf(it) }
+            ?: find(pid)?.pages.orEmpty().filter { it.status != PageStatus.DONE }.map { it.id }
+        queue.enqueue(ReadJob(pid, ids) { readPage(pid, it) })
     }
 
-    /** Starts the next queued project, or goes idle. */
-    private fun pump(only: String? = null) {
-        val pid = _state.value.queued.firstOrNull()
-        _state.update { it.copy(readingProjectId = pid, queued = it.queued.drop(1), progress = null) }
-        if (pid != null) readJob = viewModelScope.launch { readProject(pid, only); pump() }
-    }
-
-    private suspend fun readProject(pid: String, only: String?) {
-        val ids = only?.let { listOf(it) } ?: find(pid)?.pages.orEmpty().filter { it.status != PageStatus.DONE }.map { it.id }
-        for ((i, pageId) in ids.withIndex()) {
-            val page = find(pid)?.pages?.find { it.id == pageId } ?: continue
-            // Clears old errors, but lets "N sayfa eklendi" finish showing.
-            _state.update { it.copy(progress = i + 1 to ids.size, message = it.message.takeIf { m -> m == Msg.PAGES_ADDED }) }
-            val text: String? = try {
-                withContext(io) { reader.read(store.imageBytes(pid, page)) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ReadError.QuotaExceeded) {
-                return stop(Msg.QUOTA)
-            } catch (e: ReadError.NoInternet) {
-                return stop(Msg.NO_INTERNET)
-            } catch (e: ReadError.InvalidKey) {
-                withContext(io) { keys.clear() }
-                stop(Msg.KEY_INVALID)
-                _state.update { it.copy(screen = Screen.SETUP) }
-                return
-            } catch (e: Exception) {
-                null
-            }
-            change(pid) { p ->
-                p.copy(pages = p.pages.map {
-                    if (it.id != pageId) it else if (text == null) it.copy(status = PageStatus.FAILED) else it.copy(text = text, status = PageStatus.DONE)
-                })
-            }
+    private suspend fun readPage(pid: String, pageId: String) {
+        // Skips pages typed in while the project waited its turn.
+        val page = find(pid)?.pages?.find { it.id == pageId && it.status != PageStatus.DONE } ?: return
+        // Clears old errors, but lets "N sayfa eklendi" finish showing.
+        _state.update { it.copy(message = it.message.takeIf { m -> m == Msg.PAGES_ADDED }) }
+        val text: String? = try {
+            withContext(io) { reader.read(store.imageBytes(pid, page)) }
+        } catch (e: ReadError.Failed) {
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ReadError) {
+            throw e // queue-level: rate limit, quota, internet, key
+        } catch (e: Exception) {
+            null
+        }
+        change(pid) { p ->
+            p.copy(pages = p.pages.map {
+                if (it.id != pageId) it else if (text == null) it.copy(status = PageStatus.FAILED) else it.copy(text = text, status = PageStatus.DONE)
+            })
         }
     }
 
-    /** A fatal read error stops the whole queue. */
-    private fun stop(msg: Msg) = _state.update { it.copy(message = msg, queued = emptyList()) }
+    /** A fatal read error has stopped the whole queue. */
+    private fun stop(e: ReadError) {
+        when (e) {
+            ReadError.QuotaExceeded -> _state.update { it.copy(message = Msg.QUOTA) }
+            ReadError.NoInternet -> _state.update { it.copy(message = Msg.NO_INTERNET) }
+            ReadError.InvalidKey -> {
+                _state.update { it.copy(message = Msg.KEY_INVALID) }
+                viewModelScope.launch {
+                    withContext(io) { keys.clear() }
+                    _state.update { it.copy(screen = Screen.SETUP) }
+                }
+            }
+            else -> {}
+        }
+    }
 
     /** Drops a project from memory and the queue; cancels its read. */
     private fun forget(id: String) {
         _state.update { s ->
             val wasOpen = s.open?.id == id
             s.copy(
-                projects = s.projects.filter { it.id != id }, queued = s.queued - id,
+                projects = s.projects.filter { it.id != id },
                 open = if (wasOpen) null else s.open, editingPageId = if (wasOpen) null else s.editingPageId,
                 screen = if (wasOpen && (s.screen == Screen.PROJECT || s.screen == Screen.EDIT)) Screen.PROJECTS else s.screen,
             )
         }
-        if (_state.value.readingProjectId == id) { readJob?.cancel(); pump() }
+        queue.cancel(id)
     }
 
     private fun changeOpen(f: (Project) -> Project?) { _state.value.open?.id?.let { change(it, f = f) } }
