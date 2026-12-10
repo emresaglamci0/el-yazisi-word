@@ -49,6 +49,7 @@ import app.elyazisi.key.GoogleAuth
 import app.elyazisi.key.KeyProvisioner
 import app.elyazisi.key.KeyVault
 import app.elyazisi.net.UrlConnectionHttp
+import app.elyazisi.read.GeminiFormReader
 import app.elyazisi.read.GeminiPageReader
 import app.elyazisi.read.ReadError
 import app.elyazisi.ui.AppViewModel
@@ -96,6 +97,7 @@ class MainActivity : ComponentActivity() {
                 keys = keys,
                 provision = provisioner::provision,
                 ping = { GeminiPageReader(http, { "" }).ping(it) },
+                formReader = GeminiFormReader(http, apiKey = { keys.load() ?: throw ReadError.InvalidKey }),
             )
         }
     }
@@ -224,6 +226,8 @@ class MainActivity : ComponentActivity() {
                 BackHandler { vm.show(Screen.PROJECTS) }
                 SettingsScreen(vm, snackbar, themeChoice, ::setTheme)
             }
+            // Form screens come with the form UI; nothing opens them yet.
+            Screen.TEMPLATE, Screen.FORM_REVIEW, Screen.PARTICIPANT -> BackHandler(onBack = vm::closeProject)
         }
     }
 

@@ -2,10 +2,13 @@ package app.elyazisi.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.elyazisi.form.FormData
+import app.elyazisi.form.FormTemplate
 import app.elyazisi.key.AuthException
 import app.elyazisi.key.KeySource
 import app.elyazisi.key.ProvisionException
 import app.elyazisi.key.ProvisionStep
+import app.elyazisi.read.FormReaderApi
 import app.elyazisi.read.PageReader
 import app.elyazisi.read.ReadError
 import app.elyazisi.work.Page
@@ -35,10 +38,19 @@ private val KEY_RE = Regex("^AIza[0-9A-Za-z_-]{35}$")
 
 fun extractKey(clip: String?): String? = clip?.trim()?.takeIf { KEY_RE.matches(it) }
 
-enum class Screen { SETUP, FALLBACK, PROJECTS, PROJECT, EDIT, SETTINGS }
+enum class Screen { SETUP, FALLBACK, PROJECTS, PROJECT, EDIT, SETTINGS, TEMPLATE, FORM_REVIEW, PARTICIPANT }
+
+private val PROJECT_SCREENS = setOf(Screen.PROJECT, Screen.EDIT, Screen.TEMPLATE, Screen.FORM_REVIEW, Screen.PARTICIPANT)
+
+/** A form project shows its template until one is confirmed. */
+private fun screenOf(p: Project) = when {
+    p.form == null -> Screen.PROJECT
+    p.form.template == null -> Screen.TEMPLATE
+    else -> Screen.FORM_REVIEW
+}
 
 /** Mapped to strings.xml by the screens; kept as an enum so the ViewModel stays JVM-testable. */
-enum class Msg { NO_INTERNET, QUOTA, NOT_TEST_USER, AUTH_CANCELLED, SETUP_FAILED, KEY_INVALID, KEY_REJECTED, LOAD_FAILED, SAVE_FAILED, RECOVERED, PROJECT_DELETED, PAGES_ADDED, EXTEND_MAXED }
+enum class Msg { NO_INTERNET, QUOTA, NOT_TEST_USER, AUTH_CANCELLED, SETUP_FAILED, KEY_INVALID, KEY_REJECTED, LOAD_FAILED, SAVE_FAILED, RECOVERED, PROJECT_DELETED, PAGES_ADDED, EXTEND_MAXED, TEMPLATE_FAILED }
 
 data class UiState(
     val screen: Screen,
@@ -46,6 +58,11 @@ data class UiState(
     val projects: List<Project> = emptyList(),
     val open: Project? = null,
     val editingPageId: String? = null,
+    val editingParticipantId: String? = null,
+    /** Gemini is proposing a template for the open form. */
+    val proposing: Boolean = false,
+    /** The proposed template, shown until confirmed; not saved (an unconfirmed form keeps template == null). */
+    val proposal: FormTemplate? = null,
     /** The project being read now; [queued] wait their turn. */
     val readingProjectId: String? = null,
     val queued: List<String> = emptyList(),
@@ -70,11 +87,22 @@ class AppViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
     private val today: () -> java.time.LocalDate = java.time.LocalDate::now,
+    private val formReader: FormReaderApi = object : FormReaderApi {
+        override suspend fun proposeTemplate(pages: List<ByteArray>): FormTemplate = error("not wired")
+        override suspend fun readForm(pages: List<ByteArray>, template: FormTemplate): List<app.elyazisi.form.RawCell> = error("not wired")
+    },
 ) : ViewModel() {
     private val _state = MutableStateFlow(UiState(if (keys.load() != null) Screen.PROJECTS else Screen.SETUP))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val saveLock = Mutex()
+    private val forms = FormFlow(
+        viewModelScope, store, formReader, io, _state, ::find,
+        change = { id, after, f -> change(id, after = after, f = f) },
+        enqueue = { if (loaded) queue.enqueue(it) },
+        stop = { stop(it) },
+        attempt = { attempt(it) },
+    )
     private val queue = ReadQueue(viewModelScope, io, now).also { it.onStop = ::stop }
     /** False until startup succeeds: never write over projects we could not read. */
     private var loaded = false
@@ -184,15 +212,20 @@ class AppViewModel(
             if (p == null || !withContext(io) { store.exists(id) }) {
                 forget(id)
                 _state.update { it.copy(screen = Screen.PROJECTS, message = Msg.PROJECT_DELETED) }
-            } else _state.update { it.copy(open = p, editingPageId = null, screen = Screen.PROJECT, message = null) }
+            } else _state.update { it.copy(open = p, editingPageId = null, editingParticipantId = null, proposal = null, screen = screenOf(p), message = null) }
         }
     }
 
-    fun closeProject() = _state.update { it.copy(open = null, editingPageId = null, screen = Screen.PROJECTS, message = null) }
+    fun closeProject() = _state.update { it.copy(open = null, editingPageId = null, editingParticipantId = null, proposal = null, screen = Screen.PROJECTS, message = null) }
 
     fun editPage(pageId: String) = _state.update { it.copy(editingPageId = pageId, screen = Screen.EDIT) }
 
-    fun newProjectFromScan(jpegs: List<ByteArray>) {
+    fun newProjectFromScan(jpegs: List<ByteArray>) = create(jpegs, null)
+
+    /** Pages are split into participants in scan order; Gemini then proposes a template from the first one. */
+    fun newFormFromScan(jpegs: List<ByteArray>, pagesPerForm: Int) = create(jpegs, FormData(pagesPerForm.coerceAtLeast(1)))
+
+    private fun create(jpegs: List<ByteArray>, form: FormData?) {
         if (jpegs.isEmpty()) return
         viewModelScope.launch {
             loadJob.join()
@@ -203,7 +236,8 @@ class AppViewModel(
                     withContext(io) {
                         val c = store.create(autoName(today(), names), now())
                         try {
-                            c.copy(pages = jpegs.map { store.addImage(c.id, it) }).also { store.save(it) }
+                            val pages = jpegs.map { store.addImage(c.id, it) }
+                            c.copy(pages = pages, form = form?.addParticipants(pages.map { it.id })).also { store.save(it) }
                         } catch (e: Exception) {
                             store.delete(c.id) // no half-made project
                             throw e
@@ -211,7 +245,8 @@ class AppViewModel(
                     }
                 }
                 put(p)
-                _state.update { it.copy(open = p, editingPageId = null, screen = Screen.PROJECT, addedCount = jpegs.size, message = Msg.PAGES_ADDED) }
+                _state.update { it.copy(open = p, editingPageId = null, editingParticipantId = null, proposal = null, screen = screenOf(p), addedCount = jpegs.size, message = Msg.PAGES_ADDED) }
+                if (form != null) forms.propose(p.id)
             } catch (e: IOException) {
                 _state.update { it.copy(message = Msg.SAVE_FAILED) }
             }
@@ -222,17 +257,32 @@ class AppViewModel(
     fun addPages(jpegs: List<ByteArray>) {
         if (jpegs.isEmpty()) return
         val pid = _state.value.open?.id ?: return newProjectFromScan(jpegs)
+        addImages(pid, jpegs, { newProjectFromScan(jpegs) }) { p, added -> p.copy(pages = p.pages + added) }
+    }
+
+    /** New participants continue the numbering; with a confirmed template they are read at once. */
+    fun addForms(jpegs: List<ByteArray>) {
+        if (jpegs.isEmpty()) return
+        val open = _state.value.open ?: return
+        val form = open.form ?: return
+        addImages(open.id, jpegs, { newFormFromScan(jpegs, form.pagesPerForm) }, then = { forms.readUnread(open.id) }) { p, added ->
+            p.copy(pages = p.pages + added, form = p.form?.addParticipants(added.map { it.id }))
+        }
+    }
+
+    private fun addImages(pid: String, jpegs: List<ByteArray>, orNew: () -> Unit, then: () -> Unit = {}, f: (Project, List<Page>) -> Project) {
         viewModelScope.launch {
             try {
                 // Under the lock so a concurrent delete cannot leave stray images behind.
                 val added = saveLock.withLock { withContext(io) { if (store.exists(pid)) jpegs.map { store.addImage(pid, it) } else null } }
                 if (added == null) {
                     forget(pid)
-                    newProjectFromScan(jpegs)
+                    orNew()
                     return@launch
                 }
-                change(pid) { it.copy(pages = it.pages + added) }
+                change(pid) { f(it, added) }
                 _state.update { it.copy(addedCount = added.size, message = Msg.PAGES_ADDED) }
+                then()
             } catch (e: IOException) {
                 _state.update { it.copy(message = Msg.SAVE_FAILED) }
             }
@@ -273,7 +323,21 @@ class AppViewModel(
         viewModelScope.launch { saveLock.withLock { withContext(io) { store.delete(id) } } }
     }
 
-    fun readAll() { _state.value.open?.id?.let { enqueue(it, null) } }
+    fun readAll() {
+        val p = _state.value.open ?: return
+        if (p.form != null) forms.readUnread(p.id) else enqueue(p.id, null)
+    }
+
+    // --- form verisi (logic in FormFlow) ---
+
+    fun retryProposal() { _state.value.open?.id?.let(forms::propose) }
+    fun confirmTemplate(t: FormTemplate) = forms.confirmTemplate(t)
+    fun readMissingFields() = forms.readMissingFields()
+    fun setCell(participantId: String, field: String, value: String?) = forms.setCell(participantId, field, value)
+    fun approve(participantId: String) = forms.approve(participantId)
+    fun notePrivacy() = forms.notePrivacy()
+    fun openParticipant(id: String) = _state.update { it.copy(editingParticipantId = id, screen = Screen.PARTICIPANT) }
+    fun deleteParticipant(participantId: String) = forms.deleteParticipant(participantId)
 
     /** Reads one page; while another project is being read, queues this project's unread pages instead. */
     fun retry(pageId: String) { _state.value.open?.id?.let { enqueue(it, pageId) } }
@@ -291,22 +355,25 @@ class AppViewModel(
         val page = find(pid)?.pages?.find { it.id == pageId && it.status != PageStatus.DONE } ?: return
         // Clears old errors, but lets "N sayfa eklendi" finish showing.
         _state.update { it.copy(message = it.message.takeIf { m -> m == Msg.PAGES_ADDED }) }
-        val text: String? = try {
-            withContext(io) { reader.read(store.imageBytes(pid, page)) }
-        } catch (e: ReadError.Failed) {
-            null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ReadError) {
-            throw e // queue-level: rate limit, quota, internet, key
-        } catch (e: Exception) {
-            null
-        }
+        val text = attempt { reader.read(store.imageBytes(pid, page)) }
         change(pid) { p ->
             p.copy(pages = p.pages.map {
                 if (it.id != pageId) it else if (text == null) it.copy(status = PageStatus.FAILED) else it.copy(text = text, status = PageStatus.DONE)
             })
         }
+    }
+
+    /** Runs [block] on [io]; null if this item failed. Queue-level errors (rate limit, quota, internet, key) go up. */
+    private suspend fun <T> attempt(block: suspend () -> T): T? = try {
+        withContext(io) { block() }
+    } catch (e: ReadError.Failed) {
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ReadError) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /** A fatal read error has stopped the whole queue. */
@@ -332,7 +399,8 @@ class AppViewModel(
             s.copy(
                 projects = s.projects.filter { it.id != id },
                 open = if (wasOpen) null else s.open, editingPageId = if (wasOpen) null else s.editingPageId,
-                screen = if (wasOpen && (s.screen == Screen.PROJECT || s.screen == Screen.EDIT)) Screen.PROJECTS else s.screen,
+                editingParticipantId = if (wasOpen) null else s.editingParticipantId, proposal = if (wasOpen) null else s.proposal,
+                screen = if (wasOpen && s.screen in PROJECT_SCREENS) Screen.PROJECTS else s.screen,
             )
         }
         queue.cancel(id)

@@ -79,6 +79,8 @@ class ReadQueue(
         current = job?.let {
             scope.launch {
                 val stopped = try { readProject(it); null } catch (e: ReadError) { e }
+                // Cancelled meanwhile (project deleted, sign-out): the queue has moved on without us.
+                if (current !== coroutineContext[Job]) return@launch
                 if (stopped != null) { pending.clear(); onStop(stopped) }
                 pump()
             }

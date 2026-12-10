@@ -83,4 +83,16 @@ class ReadQueueTest {
         advanceUntilIdle()
         assertEquals(4, maxActive)
     }
+
+    @Test fun fatalErrorAfterCancelDoesNotStopNextProject() = runTest {
+        val q = queue()
+        val read = mutableListOf<String>()
+        q.enqueue(ReadJob("p1", listOf("a")) { q.cancel("p1"); throw ReadError.QuotaExceeded })
+        q.enqueue(ReadJob("p2", listOf("b", "c")) { delay(100); read += it })
+        q.enqueue(ReadJob("p3", listOf("d")) { read += it })
+        advanceUntilIdle()
+        assertTrue(stops.isEmpty())
+        assertEquals(listOf("b", "c", "d"), read)
+        assertNull(q.state.value.readingProjectId)
+    }
 }

@@ -105,4 +105,5 @@ val Msg.res: Int
         Msg.PROJECT_DELETED -> R.string.msg_project_deleted
         Msg.PAGES_ADDED -> R.string.n_sayfa_eklendi
         Msg.EXTEND_MAXED -> R.string.en_fazla_30
+        Msg.TEMPLATE_FAILED -> R.string.msg_template_failed
     }
