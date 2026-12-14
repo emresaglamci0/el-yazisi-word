@@ -36,6 +36,7 @@ fun SetupScreen(state: UiState, onGoogle: () -> Unit, onFallback: () -> Unit) {
         Text(stringResource(R.string.uygulama_adi), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.tanitim), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.gizlilik), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.dogrulanmadi_ipucu), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.message?.let { Text(stringResource(it.res), color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         if (state.settingUp) {

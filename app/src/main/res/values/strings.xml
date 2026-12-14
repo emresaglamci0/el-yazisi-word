@@ -35,6 +35,7 @@
     <string name="status_failed">Okunamadı</string>
     <string name="status_done">Okundu</string>
 
+    <string name="dogrulanmadi_ipucu">\"Google bu uygulamayı doğrulamadı\" uyarısı çıkarsa: sol alttaki Gelişmiş\'e, sonra \"El Yazısı\'na git (güvenli değil)\" bağlantısına dokun.</string>
     <string name="google_giris">Google ile giriş yap</string>
     <string name="baska_yol">Başka yolla dene</string>
     <string name="sayfa_tara">＋ Sayfa tara</string>

@@ -52,7 +52,7 @@ Uygulama yalnızca Android'de çalışır ve şu an Play Store'da değildir. Uyg
 2. Telefon "Bu kaynaktan yüklemeye izin ver" diye sorarsa **İzin ver**'e dokunup geri dönün.
 3. **Yükle**'ye dokunun. Play Protect uyarı verirse **Yine de yükle**'ye dokunun. Bitince **Aç**'a dokunun.
 4. **Google ile giriş yap**'a dokunun ve Google hesabınızı seçin.
-5. "Google bu uygulamayı doğrulamadı" uyarısı çıkarsa önce **Gelişmiş**'e (Advanced), sonra **Devam**'a (Continue) dokunun.
+5. "Google bu uygulamayı doğrulamadı" uyarısı çıkarsa sol alttaki **Gelişmiş**'e (Advanced), sonra en alttaki **El Yazısı'na git (güvenli değil)** bağlantısına dokunun. Uygulama Google'ın doğrulamasından geçmediği için bu uyarı çıkar; güvenlik sorunu değildir.
 6. İstenen izinlere **İzin ver** deyin.
 7. Yaklaşık 20 saniye bekleyin; uygulama kendini hazırlıyor.
 8. **Sayfa tara**'ya dokunun. Hepsi bu.
