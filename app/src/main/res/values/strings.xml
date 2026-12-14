@@ -64,6 +64,8 @@
     <string name="kalan_sure">%1$d gün sonra silinecek</string>
     <string name="projeyi_sil">Projeyi sil</string>
     <string name="proje_sil_onay">Bu proje ve sayfaları silinecek. İndirdiğin Word/PDF dosyaları kalır.</string>
+    <string name="projeler_sil_onay">Seçilen projeler ve sayfaları silinecek. İndirdiğin Word/PDF dosyaları kalır.</string>
+    <string name="n_secildi">%d seçildi</string>
     <string name="sayfa_sil_onay">Bu sayfa silinsin mi?</string>
     <string name="yeniden_adlandir">Yeniden adlandır</string>
     <string name="sirada">Sırada, birazdan okunacak</string>

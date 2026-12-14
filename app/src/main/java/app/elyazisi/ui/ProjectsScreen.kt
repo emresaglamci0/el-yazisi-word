@@ -1,6 +1,9 @@
 package app.elyazisi.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,9 +51,16 @@ fun ProjectsScreen(
 ) {
     // 1 = privacy note (first time only), 2 = pages per form
     var formStep by rememberSaveable { mutableIntStateOf(0) }
+    // Long press starts selection; deleting happens only from the top bar.
+    var selected by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val selecting = selected.isNotEmpty()
+    BackHandler(selecting) { selected = emptyList() }
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-        TopBar(stringResource(R.string.projelerim), onBack = null) {
+        if (selecting) TopBar(stringResource(R.string.n_secildi, selected.size), onBack = { selected = emptyList() }) {
+            GlyphButton(GLYPH_DELETE, R.string.sil, { confirmDelete = true })
+        } else TopBar(stringResource(R.string.projelerim), onBack = null) {
             GlyphButton(GLYPH_SETTINGS, R.string.ayarlar, { vm.show(Screen.SETTINGS) })
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 12.dp)) {
@@ -64,7 +75,12 @@ fun ProjectsScreen(
                     GridCells.Fixed(2), Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(state.projects, key = { it.id }) { p -> ProjectCard(p, now, vm) { vm.openProject(p.id) } }
+                    items(state.projects, key = { it.id }) { p ->
+                        val toggle = { selected = if (p.id in selected) selected - p.id else selected + p.id }
+                        ProjectCard(p, now, vm, p.id in selected, onLongClick = toggle) {
+                            if (selecting) toggle() else vm.openProject(p.id)
+                        }
+                    }
                 }
             }
             // Above the main button, never over it.
@@ -76,6 +92,9 @@ fun ProjectsScreen(
             PrimaryButton(stringResource(R.string.form_verisi), { formStep = if (prefs.privacySeen()) 2 else 1 }, Modifier.weight(1f))
         }
     }
+    if (confirmDelete) ConfirmDialog(R.string.projeler_sil_onay, R.string.sil, {
+        selected.forEach(vm::deleteProject); selected = emptyList(); confirmDelete = false
+    }, { confirmDelete = false })
     when (formStep) {
         1 -> AlertDialog(
             onDismissRequest = { formStep = 0 },
@@ -105,11 +124,13 @@ private fun PagesDialog(onDone: (Int) -> Unit, onDismiss: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProjectCard(p: Project, now: Long, vm: AppViewModel, onClick: () -> Unit) {
+private fun ProjectCard(p: Project, now: Long, vm: AppViewModel, selected: Boolean, onLongClick: () -> Unit, onClick: () -> Unit) {
     Surface(
-        onClick = onClick, shape = cardShape(), color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, Color(LocalPalette.current.border)),
+        Modifier.clip(cardShape()).combinedClickable(onLongClick = onLongClick, onClick = onClick),
+        shape = cardShape(), color = MaterialTheme.colorScheme.surface,
+        border = if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, Color(LocalPalette.current.border)),
     ) {
         Column(Modifier.padding(8.dp)) {
             PageImage(
